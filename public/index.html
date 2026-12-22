@@ -161,6 +161,14 @@
       margin-top: 12px;
     }
     .status { margin-top: 8px; font-size: 0.86rem; color: var(--primary-dark); }
+    .share-url {
+      word-break: break-all;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 0.86rem;
+    }
     #result {
       white-space: pre-wrap;
       background: #f8fafc;
@@ -250,6 +258,23 @@
         <div><label for="allergies">Known Allergies</label><input id="allergies" placeholder="e.g., Penicillin, Sulfa" /></div>
       </div>
       <div id="profileStatus" class="status no-print"></div>
+    </section>
+
+    <section class="card no-print">
+      <h2>Share Read-Only Summary with a GP Doctor</h2>
+      <p style="font-size:0.88rem;color:var(--muted);margin-top:0;">
+        Create a 7-day read-only link so a general practitioner can view your medications, lab flags, and symptom timeline. Revoke anytime.
+      </p>
+      <div class="actions">
+        <button id="createShareBtn" type="button">Generate 7-Day Doctor Link</button>
+      </div>
+      <div id="shareStatus" class="status"></div>
+      <table>
+        <thead>
+          <tr><th>Link</th><th>Expires</th><th>Status</th><th></th></tr>
+        </thead>
+        <tbody id="shareTableBody"></tbody>
+      </table>
     </section>
 
     <section class="card">
@@ -394,9 +419,11 @@
 
     let sb = null;
     let currentUser = null;
+    let doctorShareEnabled = false;
     let meds = [];
     let labs = [];
     let events = [];
+    let shareLinks = [];
 
     const authScreen = document.getElementById("authScreen");
     const entryScreen = document.getElementById("entryScreen");
@@ -440,11 +467,12 @@
 
     async function loadUserData() {
       if (!currentUser) return;
-      const [pRes, mRes, lRes, eRes] = await Promise.all([
+      const [pRes, mRes, lRes, eRes, sRes] = await Promise.all([
         sb.from("profiles").select("*").eq("id", currentUser.id).maybeSingle(),
         sb.from("medications").select("*").order("created_at", { ascending: false }),
         sb.from("lab_results").select("*").order("created_at", { ascending: false }),
         sb.from("health_events").select("*").order("created_at", { ascending: false }),
+        sb.from("share_links").select("*").order("created_at", { ascending: false }),
       ]);
 
       const p = pRes.data || {};
@@ -457,9 +485,11 @@
       meds = mRes.data || [];
       labs = lRes.data || [];
       events = eRes.data || [];
+      shareLinks = sRes.data || [];
       renderMeds();
       renderLabs();
       renderEvents();
+      renderShareLinks();
     }
 
     async function saveProfile() {
@@ -476,6 +506,65 @@
       const { error } = await sb.from("profiles").upsert(payload);
       document.getElementById("profileStatus").textContent = error ? "Could not save profile." : "Saved to your account.";
     }
+
+    function renderShareLinks() {
+      const tbody = document.getElementById("shareTableBody");
+      if (!shareLinks.length) {
+        tbody.innerHTML = '<tr><td colspan="4" style="color:#64748b;">No doctor share links created yet.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = shareLinks
+        .map((s) => {
+          const url = `${window.location.origin}/doctor/${s.token}`;
+          const expired = new Date(s.expires_at).getTime() <= Date.now();
+          const status = !s.is_active ? "Revoked" : expired ? "Expired" : "Active";
+          return `
+            <tr>
+              <td><div class="share-url">${url}</div></td>
+              <td>${new Date(s.expires_at).toLocaleDateString()}</td>
+              <td><strong>${status}</strong></td>
+              <td>
+                <button class="secondary" style="padding:4px 8px;font-size:0.8rem;" onclick="copyShareUrl('${url}')">Copy</button>
+                ${s.is_active ? `<button class="danger" onclick="revokeShareLink('${s.token}')">Revoke</button>` : ""}
+              </td>
+            </tr>
+          `;
+        })
+        .join("");
+    }
+
+    window.copyShareUrl = async (url) => {
+      try {
+        await navigator.clipboard.writeText(url);
+        document.getElementById("shareStatus").textContent = "Copied doctor link to clipboard.";
+      } catch {
+        document.getElementById("shareStatus").textContent = url;
+      }
+    };
+
+    window.revokeShareLink = async (token) => {
+      await sb.from("share_links").update({ is_active: false }).eq("token", token);
+      await loadUserData();
+    };
+
+    document.getElementById("createShareBtn").addEventListener("click", async () => {
+      const status = document.getElementById("shareStatus");
+      if (!doctorShareEnabled) {
+        status.textContent = "Set SUPABASE_SERVICE_ROLE_KEY in Render Environment to enable doctor links.";
+        return;
+      }
+      status.textContent = "Generating read-only doctor link...";
+      const { error } = await sb.from("share_links").insert({
+        user_id: currentUser.id,
+        label: "GP Visit Summary",
+      });
+      if (error) {
+        status.textContent = error.message;
+        return;
+      }
+      status.textContent = "Doctor share link created (valid for 7 days).";
+      await loadUserData();
+    });
 
     function renderMeds() {
       const tbody = document.getElementById("medTableBody");
@@ -640,41 +729,27 @@
       } catch { status.textContent = "Failed to read lab report."; }
     });
 
-    // Auth Actions (with validation & instant login when email confirm is OFF in Supabase)
+    // Auth Actions
     document.getElementById("loginBtn").addEventListener("click", async () => {
       const email = document.getElementById("authEmail").value.trim();
       const password = document.getElementById("authPassword").value;
       const status = document.getElementById("authStatus");
-      if (!email || !password) {
-        status.textContent = "Please enter both email and password.";
-        return;
-      }
+      if (!email || !password) { status.textContent = "Please enter both email and password."; return; }
       status.textContent = "Signing in...";
       const { error } = await sb.auth.signInWithPassword({ email, password });
       status.textContent = error ? error.message : "";
     });
-
     document.getElementById("signupBtn").addEventListener("click", async () => {
       const email = document.getElementById("authEmail").value.trim();
       const password = document.getElementById("authPassword").value;
       const status = document.getElementById("authStatus");
-      if (!email || password.length < 6) {
-        status.textContent = "Please enter a valid email and a password with at least 6 characters.";
-        return;
-      }
+      if (!email || password.length < 6) { status.textContent = "Please enter a valid email and a password with at least 6 characters."; return; }
       status.textContent = "Creating account...";
       const { data, error } = await sb.auth.signUp({ email, password });
-      if (error) {
-        status.textContent = error.message;
-        return;
-      }
-      if (data.session) {
-        status.textContent = "";
-        return; // Automatically opens the app via onAuthStateChange
-      }
+      if (error) { status.textContent = error.message; return; }
+      if (data.session) { status.textContent = ""; return; }
       status.textContent = "Account created! Now click Log In.";
     });
-
     logoutBtn.addEventListener("click", async () => { await sb.auth.signOut(); });
 
     document.getElementById("manualBtn").addEventListener("click", showApp);
@@ -706,6 +781,7 @@
     // Initialize Supabase from backend config
     (async () => {
       const cfg = await (await fetch("/api/config")).json();
+      doctorShareEnabled = Boolean(cfg.doctorShareEnabled);
       sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
 
       sb.auth.onAuthStateChange(async (_event, session) => {

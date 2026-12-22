@@ -1,6 +1,7 @@
 import express from "express";
 import path from "path";
 import { fileURLToPath } from "url";
+import { createClient } from "@supabase/supabase-js";
 import { GoogleGenAI } from "@google/genai";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -13,6 +14,7 @@ const apiKey = process.env.GEMINI_API_KEY;
 const sitePassword = process.env.SITE_PASSWORD;
 const supabaseUrl = process.env.SUPABASE_URL;
 const supabaseAnonKey = process.env.SUPABASE_ANON_KEY;
+const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 if (!apiKey) {
   console.error("Missing GEMINI_API_KEY environment variable.");
@@ -24,10 +26,152 @@ if (!supabaseUrl || !supabaseAnonKey) {
 }
 
 const ai = new GoogleGenAI({ apiKey });
+const supabaseAdmin = supabaseServiceKey
+  ? createClient(supabaseUrl, supabaseServiceKey, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    })
+  : null;
 
 app.use(express.json({ limit: "12mb" }));
 
-// Optional site-wide Basic Auth while testing (kept active if SITE_PASSWORD is set)
+// Public read-only Doctor Share Link route (before Basic Auth so GPs don't need demo login)
+app.get("/doctor/:token", async (req, res) => {
+  const { token } = req.params;
+  const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if (!uuidRegex.test(token)) {
+    return res.status(400).send("<h2>Invalid share link</h2>");
+  }
+  if (!supabaseAdmin) {
+    return res.status(503).send("<h2>Doctor share view is not configured on the server yet.</h2>");
+  }
+
+  try {
+    const { data: link, error: linkErr } = await supabaseAdmin
+      .from("share_links")
+      .select("token, user_id, label, expires_at, is_active")
+      .eq("token", token)
+      .maybeSingle();
+
+    if (linkErr || !link || !link.is_active) {
+      return res.status(404).send("<h2>This doctor share link is invalid or has been revoked.</h2>");
+    }
+    if (new Date(link.expires_at).getTime() <= Date.now()) {
+      return res.status(410).send("<h2>This doctor share link has expired.</h2>");
+    }
+
+    const uid = link.user_id;
+    const [profileRes, medsRes, labsRes, eventsRes] = await Promise.all([
+      supabaseAdmin.from("profiles").select("*").eq("id", uid).maybeSingle(),
+      supabaseAdmin.from("medications").select("*").eq("user_id", uid).order("start_date", { ascending: false }),
+      supabaseAdmin.from("lab_results").select("*").eq("user_id", uid).order("report_date", { ascending: false }),
+      supabaseAdmin.from("health_events").select("*").eq("user_id", uid).order("event_date", { ascending: false }),
+    ]);
+
+    const p = profileRes.data || {};
+    const meds = medsRes.data || [];
+    const labs = labsRes.data || [];
+    const events = eventsRes.data || [];
+
+    const esc = (s) =>
+      String(s ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+
+    const medRows = meds.length
+      ? meds
+          .map(
+            (m) =>
+              `<tr><td><strong>${esc(m.name)}</strong></td><td>${esc(m.dose || "-")}</td><td>${esc(m.freq || "-")}</td><td>${esc(m.type || "-")}</td><td>${esc(m.start_date || "-")}</td></tr>`
+          )
+          .join("")
+      : `<tr><td colspan="5">No medications recorded.</td></tr>`;
+
+    const labRows = labs.length
+      ? labs
+          .map(
+            (l) =>
+              `<tr><td><strong>${esc(l.test)}</strong></td><td>${esc(l.value)}</td><td>${esc(l.unit || "-")}</td><td><strong>${esc(l.flag || "-")}</strong></td><td>${esc(l.report_date || "-")}</td></tr>`
+          )
+          .join("")
+      : `<tr><td colspan="5">No lab results recorded.</td></tr>`;
+
+    const eventRows = events.length
+      ? events
+          .map(
+            (ev) =>
+              `<tr><td>${esc(ev.event_type)}</td><td><strong>${esc(ev.name)}</strong></td><td>${esc(ev.event_date || "-")}</td><td>${esc(ev.severity)}</td><td>${esc(ev.notes || "-")}</td></tr>`
+          )
+          .join("")
+      : `<tr><td colspan="5">No symptoms or new diseases logged.</td></tr>`;
+
+    res.send(`<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MedSafe — Read-Only GP Summary</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #f4f7fb; color: #0f172a; margin: 0; padding: 24px; }
+    .wrap { max-width: 920px; margin: 0 auto; display: grid; gap: 16px; }
+    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; }
+    h1 { margin: 0 0 4px; color: #0f766e; font-size: 1.4rem; }
+    h2 { margin: 0 0 10px; font-size: 1.05rem; color: #115e59; }
+    .meta { color: #475569; font-size: 0.9rem; }
+    .alert { background: #fffbeb; border: 1px solid #fde68a; color: #78350f; padding: 10px 14px; border-radius: 8px; font-size: 0.88rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { text-align: left; padding: 8px; border-bottom: 1px solid #e2e8f0; }
+    th { color: #475569; font-size: 0.8rem; }
+    button { background: #0f766e; color: #fff; border: none; border-radius: 8px; padding: 9px 14px; font-weight: 600; cursor: pointer; }
+    @media print { button { display: none; } body { background: #fff; padding: 0; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+      <div>
+        <h1>MedSafe — Read-Only GP Summary</h1>
+        <div class="meta">${esc(link.label || "GP Visit Summary")} • Valid until ${esc(new Date(link.expires_at).toLocaleString())}</div>
+      </div>
+      <button onclick="window.print()">Print / Save PDF</button>
+    </div>
+
+    <div class="alert">
+      <strong>Read-Only Clinical Context:</strong> Review onset dates of symptoms/conditions against chronic medication start dates and lab flags to avoid prescribing cascades.
+    </div>
+
+    <div class="card">
+      <h2>Patient Profile</h2>
+      <p><strong>Name:</strong> ${esc(p.patient_name || "-")} &nbsp;|&nbsp; <strong>Age/DOB:</strong> ${esc(p.age_or_dob || "-")} &nbsp;|&nbsp; <strong>Specialist:</strong> ${esc(p.doctor_name || "-")}</p>
+      <p><strong>Known Allergies:</strong> ${esc(p.allergies || "None reported")}</p>
+      <p><strong>History Notes:</strong> ${esc(p.history_notes || "None")}</p>
+    </div>
+
+    <div class="card">
+      <h2>Current Medications, Vitamins & Supplements</h2>
+      <table><thead><tr><th>Name</th><th>Dose</th><th>Frequency</th><th>Type</th><th>Started</th></tr></thead><tbody>${medRows}</tbody></table>
+    </div>
+
+    <div class="card">
+      <h2>Recent Lab Results</h2>
+      <table><thead><tr><th>Test</th><th>Value</th><th>Unit</th><th>Flag</th><th>Date</th></tr></thead><tbody>${labRows}</tbody></table>
+    </div>
+
+    <div class="card">
+      <h2>Symptom & New Disease Timeline</h2>
+      <table><thead><tr><th>Category</th><th>Condition / Symptom</th><th>Started</th><th>Severity</th><th>Notes</th></tr></thead><tbody>${eventRows}</tbody></table>
+    </div>
+  </div>
+</body>
+</html>`);
+  } catch (err) {
+    console.error("Doctor share view error:", err);
+    res.status(500).send("<h2>Unable to load doctor summary.</h2>");
+  }
+});
+
+// Optional site-wide Basic Auth while testing
 if (sitePassword) {
   app.use((req, res, next) => {
     const authHeader = req.headers.authorization || "";
@@ -49,7 +193,11 @@ app.use(express.static(path.join(__dirname, "public")));
 
 // Expose ONLY public Supabase config to the browser
 app.get("/api/config", (req, res) => {
-  res.json({ supabaseUrl, supabaseAnonKey });
+  res.json({
+    supabaseUrl,
+    supabaseAnonKey,
+    doctorShareEnabled: Boolean(supabaseAdmin),
+  });
 });
 
 // 1. Extract Prescription
