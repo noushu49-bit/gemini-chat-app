@@ -4,119 +4,453 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MedSafe — Chronic Care & GP Safety Record</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
-      --bg: #f4f7fb;
-      --card: #ffffff;
-      --primary: #0f766e;
-      --primary-dark: #115e59;
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-soft: #f8fafc;
+      --primary: #0d9488;
+      --primary-dark: #0f766e;
+      --primary-deeper: #115e59;
+      --primary-soft: #f0fdfa;
+      --accent: #0284c7;
       --text: #0f172a;
-      --muted: #475569;
+      --muted: #64748b;
       --border: #e2e8f0;
-      --danger: #b91c1c;
+      --border-strong: #cbd5e1;
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
       --warn-bg: #fffbeb;
       --warn-border: #fde68a;
+      --warn-text: #92400e;
+      --success: #15803d;
+      --success-soft: #f0fdf4;
+      --info: #1d4ed8;
+      --info-soft: #eff6ff;
+      --radius-lg: 18px;
+      --radius-md: 12px;
+      --radius-sm: 9px;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 10px 30px -10px rgba(15, 23, 42, 0.1), 0 4px 10px -4px rgba(15, 23, 42, 0.04);
+      --shadow-lg: 0 24px 50px -12px rgba(15, 23, 42, 0.14);
     }
+
     * { box-sizing: border-box; }
+
     body {
       margin: 0;
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      background: var(--bg);
+      min-height: 100vh;
+      font-family: "Plus Jakarta Sans", system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background:
+        radial-gradient(circle at 12% 10%, rgba(13, 148, 136, 0.09), transparent 36%),
+        radial-gradient(circle at 88% 18%, rgba(2, 132, 199, 0.08), transparent 38%),
+        var(--bg);
       color: var(--text);
-      line-height: 1.5;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
     }
+
+    /* Sticky Glass Navbar */
     header {
-      background: var(--primary);
-      color: #fff;
-      padding: 18px 24px;
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 24px;
+    }
+    .header-inner {
+      max-width: 1080px;
+      margin: 0 auto;
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
       gap: 12px;
     }
-    header h1 { margin: 0; font-size: 1.35rem; }
-    header p { margin: 4px 0 0; font-size: 0.9rem; opacity: 0.92; }
-    .container {
-      max-width: 1000px;
-      margin: 24px auto;
-      padding: 0 16px 48px;
-      display: grid;
-      gap: 18px;
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
     }
-    .card {
-      background: var(--card);
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, var(--primary) 0%, #0284c7 100%);
+      display: grid;
+      place-items: center;
+      color: #fff;
+      box-shadow: 0 6px 14px rgba(13, 148, 136, 0.28);
+      flex-shrink: 0;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 1.1rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text);
+    }
+    .brand p {
+      margin: 1px 0 0;
+      font-size: 0.78rem;
+      color: var(--muted);
+      font-weight: 500;
+    }
+    .header-actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .user-pill {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      background: var(--primary-soft);
+      color: var(--primary-deeper);
+      border: 1px solid #ccfbf1;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+
+    /* Containers */
+    .container {
+      max-width: 1080px;
+      margin: 28px auto;
+      padding: 0 20px 64px;
+      display: grid;
+      gap: 20px;
+    }
+
+    /* Auth Split Screen */
+    .auth-shell {
+      max-width: 920px;
+      margin: 44px auto;
+      padding: 0 20px 48px;
+    }
+    .auth-split {
+      display: grid;
+      grid-template-columns: 1.05fr 1fr;
+      background: var(--surface);
+      border-radius: 24px;
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 20px;
-      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+      overflow: hidden;
+      box-shadow: var(--shadow-lg);
+    }
+    .auth-hero {
+      background: linear-gradient(145deg, #0f766e 0%, #0d9488 55%, #0369a1 100%);
+      color: #fff;
+      padding: 40px 36px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 28px;
+      position: relative;
+      overflow: hidden;
+    }
+    .auth-hero::after {
+      content: "";
+      position: absolute;
+      width: 240px;
+      height: 240px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.08);
+      bottom: -80px;
+      right: -60px;
+      pointer-events: none;
+    }
+    .hero-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      width: fit-content;
+    }
+    .auth-hero h2 {
+      margin: 14px 0 10px;
+      font-size: 1.65rem;
+      line-height: 1.25;
+      letter-spacing: -0.02em;
+      color: #fff;
+    }
+    .auth-hero p {
+      margin: 0;
+      font-size: 0.92rem;
+      opacity: 0.9;
+    }
+    .hero-points {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      display: grid;
+      gap: 12px;
+      font-size: 0.87rem;
+    }
+    .hero-points li {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .hero-check {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.22);
+      display: grid;
+      place-items: center;
+      font-size: 0.72rem;
+      font-weight: 800;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+    .auth-form-panel {
+      padding: 40px 36px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .auth-form-panel h2 {
+      margin: 0 0 6px;
+      font-size: 1.35rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text);
+    }
+    .auth-sub {
+      margin: 0 0 22px;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    /* Cards & Sections */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      box-shadow: var(--shadow-sm);
+    }
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+    .card-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .sec-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: var(--primary-soft);
+      color: var(--primary-dark);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 0.9rem;
+      flex-shrink: 0;
     }
     .card h2 {
-      margin: 0 0 12px;
-      font-size: 1.08rem;
-      color: var(--primary-dark);
+      margin: 0;
+      font-size: 1.06rem;
+      font-weight: 700;
+      color: var(--text);
+      letter-spacing: -0.01em;
     }
-    .card h3 { margin: 0 0 8px; font-size: 1rem; }
+    .card h3 {
+      margin: 0 0 6px;
+      font-size: 1.05rem;
+      font-weight: 700;
+    }
+    .card-desc {
+      margin: 0 0 14px;
+      font-size: 0.86rem;
+      color: var(--muted);
+    }
+
+    /* Stats Strip */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+    }
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 16px 18px;
+      box-shadow: var(--shadow-sm);
+    }
+    .stat-label {
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .stat-value {
+      font-size: 1.6rem;
+      font-weight: 800;
+      color: var(--text);
+      margin-top: 4px;
+      letter-spacing: -0.03em;
+    }
+
+    /* Notice Banner */
     .notice {
       background: var(--warn-bg);
       border: 1px solid var(--warn-border);
-      border-radius: 8px;
-      padding: 10px 14px;
+      border-radius: var(--radius-md);
+      padding: 12px 16px;
       font-size: 0.85rem;
-      color: #78350f;
+      color: var(--warn-text);
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
     }
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-      gap: 12px;
-      margin-bottom: 12px;
-    }
+
+    /* Entry Mode Cards */
     .entry-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
-      gap: 16px;
-      margin-top: 12px;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 18px;
+      margin-top: 14px;
+    }
+    .mode-card {
+      background: var(--surface-soft);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 22px;
+      transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .mode-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--primary);
+      box-shadow: var(--shadow-md);
+      background: #fff;
+    }
+    .upload-box {
+      background: #fff;
+      border: 1.5px dashed var(--border-strong);
+      border-radius: var(--radius-sm);
+      padding: 14px;
+      transition: border-color 0.15s ease;
+    }
+    .upload-box:hover { border-color: var(--primary); }
+
+    /* Form Controls */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
     }
     label {
       display: block;
-      font-size: 0.8rem;
+      font-size: 0.78rem;
       font-weight: 600;
-      color: var(--muted);
-      margin-bottom: 4px;
+      color: #334155;
+      margin-bottom: 5px;
     }
     input, select, textarea {
       width: 100%;
-      padding: 9px 10px;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      font-size: 0.92rem;
-      font-family: inherit;
-      background: #fff;
-    }
-    textarea { min-height: 68px; resize: vertical; }
-    button {
-      background: var(--primary);
-      color: #fff;
-      border: none;
-      border-radius: 8px;
-      padding: 9px 15px;
+      padding: 10px 12px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
       font-size: 0.9rem;
-      font-weight: 600;
+      font-family: inherit;
+      color: var(--text);
+      background: #fff;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.15);
+    }
+    input[type="file"] {
+      padding: 7px 8px;
+      font-size: 0.84rem;
+      border-style: dashed;
+      background: var(--surface-soft);
       cursor: pointer;
     }
-    button:hover { background: var(--primary-dark); }
+    textarea { min-height: 76px; resize: vertical; }
+
+    /* Buttons */
+    button {
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+      color: #fff;
+      border: none;
+      border-radius: var(--radius-sm);
+      padding: 10px 16px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      transition: transform 0.12s ease, box-shadow 0.15s ease, filter 0.15s ease;
+      box-shadow: 0 2px 6px rgba(13, 148, 136, 0.22);
+    }
+    button:hover {
+      filter: brightness(1.05);
+      box-shadow: 0 4px 12px rgba(13, 148, 136, 0.28);
+    }
+    button:active { transform: translateY(1px); }
     button.secondary {
       background: #fff;
-      color: var(--primary-dark);
-      border: 1px solid var(--primary);
+      color: var(--primary-deeper);
+      border: 1px solid var(--border-strong);
+      box-shadow: var(--shadow-sm);
+    }
+    button.secondary:hover {
+      background: var(--primary-soft);
+      border-color: var(--primary);
+      filter: none;
+      box-shadow: none;
     }
     button.danger {
       background: transparent;
       color: var(--danger);
-      padding: 4px 8px;
-      font-size: 0.8rem;
+      padding: 5px 9px;
+      font-size: 0.78rem;
+      box-shadow: none;
     }
+    button.danger:hover {
+      background: var(--danger-soft);
+      filter: none;
+      box-shadow: none;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    /* Autocomplete */
     .suggestions {
       position: absolute;
       top: 100%;
@@ -125,124 +459,219 @@
       z-index: 30;
       background: #fff;
       border: 1px solid var(--border);
-      border-radius: 8px;
-      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.12);
-      max-height: 210px;
+      border-radius: var(--radius-sm);
+      box-shadow: var(--shadow-md);
+      max-height: 220px;
       overflow-y: auto;
-      margin-top: 2px;
+      margin-top: 4px;
     }
     .suggestion-item {
-      padding: 8px 12px;
+      padding: 9px 12px;
       cursor: pointer;
       border-bottom: 1px solid #f1f5f9;
-      font-size: 0.88rem;
+      font-size: 0.86rem;
     }
     .suggestion-item:last-child { border-bottom: none; }
-    .suggestion-item:hover { background: #f0fdfa; }
+    .suggestion-item:hover { background: var(--primary-soft); }
     .suggestion-item small { color: var(--muted); }
+
+    /* Tables & Pills */
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      margin-top: 14px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+    }
     table {
       width: 100%;
       border-collapse: collapse;
-      margin-top: 10px;
-      font-size: 0.88rem;
+      font-size: 0.87rem;
+      background: #fff;
     }
     th, td {
       text-align: left;
-      padding: 8px;
+      padding: 11px 12px;
       border-bottom: 1px solid var(--border);
     }
-    th { color: var(--muted); font-size: 0.78rem; }
-    .badge-high { color: #b91c1c; font-weight: 700; }
-    .badge-low { color: #1d4ed8; font-weight: 700; }
-    .actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin-top: 12px;
+    thead th {
+      background: var(--surface-soft);
+      color: var(--muted);
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
     }
-    .status { margin-top: 8px; font-size: 0.86rem; color: var(--primary-dark); }
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr:hover { background: #f8fafc; }
+
+    .pill {
+      display: inline-block;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      background: #f1f5f9;
+      color: #334155;
+    }
+    .pill-high { background: var(--danger-soft); color: var(--danger); }
+    .pill-low { background: var(--info-soft); color: var(--info); }
+    .pill-normal, .pill-active { background: var(--success-soft); color: var(--success); }
+    .pill-warn { background: var(--warn-bg); color: var(--warn-text); }
+
+    .status {
+      margin-top: 10px;
+      font-size: 0.85rem;
+      font-weight: 500;
+      color: var(--primary-dark);
+    }
     .error-text { color: var(--danger); font-weight: 600; }
+
     .share-url {
       word-break: break-all;
-      background: #f8fafc;
+      background: var(--surface-soft);
       border: 1px solid var(--border);
-      padding: 8px 10px;
-      border-radius: 8px;
-      font-size: 0.86rem;
+      padding: 6px 10px;
+      border-radius: 7px;
+      font-size: 0.82rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: #334155;
     }
+
     #result {
       white-space: pre-wrap;
-      background: #f8fafc;
+      background: var(--surface-soft);
       border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 14px;
+      border-left: 4px solid var(--primary);
+      border-radius: var(--radius-md);
+      padding: 18px;
       font-size: 0.92rem;
-      min-height: 60px;
+      line-height: 1.65;
+      min-height: 70px;
+      color: #1e293b;
     }
-    .header-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+    .lab-upload-bar {
+      background: var(--surface-soft);
+      padding: 14px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+
+    @media (max-width: 780px) {
+      .auth-split { grid-template-columns: 1fr; }
+      .auth-hero { padding: 28px 24px; }
+      .auth-form-panel { padding: 28px 24px; }
+      .stats-grid { grid-template-columns: repeat(2, 1fr); }
+      .card { padding: 18px; }
+    }
+
     @media print {
-      header { background: #fff; color: #000; border-bottom: 2px solid #000; }
-      button, .no-print, #authScreen, #entryScreen { display: none !important; }
-      .card { box-shadow: none; border: 1px solid #ccc; }
+      body { background: #fff; }
+      header { position: static; background: #fff; border-bottom: 2px solid #0f172a; }
+      button, .no-print, #authScreen, #entryScreen, .stats-grid { display: none !important; }
+      .card { box-shadow: none; border: 1px solid #cbd5e1; break-inside: avoid; }
       #appScreen { display: grid !important; }
     }
   </style>
 </head>
 <body>
   <header>
-    <div>
-      <h1>MedSafe — Chronic Care & GP Safety Record</h1>
-      <p>Private cloud health record for chronic medications, lab trends & symptom timeline</p>
-    </div>
-    <div class="header-actions no-print">
-      <span id="userEmailBadge" style="font-size:0.85rem;opacity:0.9;"></span>
-      <button id="switchModeBtn" class="secondary" style="display:none;">Upload / Switch Mode</button>
-      <button id="logoutBtn" class="secondary" style="display:none;">Log Out</button>
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            <path d="M12 8v8"/>
+            <path d="M8 12h8"/>
+          </svg>
+        </div>
+        <div>
+          <h1>MedSafe</h1>
+          <p>Chronic Care &amp; GP Safety Record</p>
+        </div>
+      </div>
+      <div class="header-actions no-print">
+        <span id="userEmailBadge" class="user-pill"></span>
+        <button id="switchModeBtn" class="secondary" style="display:none;">Upload / Switch Mode</button>
+        <button id="logoutBtn" class="secondary" style="display:none;">Log Out</button>
+      </div>
     </div>
   </header>
 
   <!-- 1. Auth Screen -->
-  <div id="authScreen" class="container" style="max-width:460px;">
-    <div class="card">
-      <h2>Sign In or Create Account</h2>
-      <p style="font-size:0.88rem;color:var(--muted);margin-top:0;">
-        Your medications, lab reports, and symptom timeline are saved privately under your account.
-      </p>
-      <div style="margin-bottom:10px;">
-        <label for="authEmail">Email</label>
-        <input id="authEmail" type="email" placeholder="you@example.com" />
+  <div id="authScreen" class="auth-shell">
+    <div class="auth-split">
+      <div class="auth-hero">
+        <div>
+          <span class="hero-tag">Clinical Decision Support</span>
+          <h2>One clear medication record before every GP visit.</h2>
+          <p>Keep chronic prescriptions, lab flags, and new symptom timelines organized so doctors can spot side effects before adding another pill.</p>
+        </div>
+        <ul class="hero-points">
+          <li><span class="hero-check">✓</span><span>Auto-fill prescriptions &amp; lab reports from photo or PDF</span></li>
+          <li><span class="hero-check">✓</span><span>Check new medicines against chronic drugs &amp; lab trends</span></li>
+          <li><span class="hero-check">✓</span><span>Share a 7-day read-only summary link with any GP</span></li>
+        </ul>
       </div>
-      <div style="margin-bottom:12px;">
-        <label for="authPassword">Password</label>
-        <input id="authPassword" type="password" placeholder="At least 6 characters" />
+
+      <div class="auth-form-panel">
+        <h2>Sign In or Create Account</h2>
+        <p class="auth-sub">Your health records stay encrypted and private under your account.</p>
+        <div style="margin-bottom:14px;">
+          <label for="authEmail">Email address</label>
+          <input id="authEmail" type="email" placeholder="you@example.com" />
+        </div>
+        <div style="margin-bottom:16px;">
+          <label for="authPassword">Password</label>
+          <input id="authPassword" type="password" placeholder="At least 6 characters" />
+        </div>
+        <div class="actions" style="margin-top:4px;">
+          <button id="loginBtn" style="flex:1;">Log In</button>
+          <button id="signupBtn" class="secondary" style="flex:1;">Create Account</button>
+        </div>
+        <div id="authStatus" class="status"></div>
       </div>
-      <div class="actions">
-        <button id="loginBtn">Log In</button>
-        <button id="signupBtn" class="secondary">Create Account</button>
-      </div>
-      <div id="authStatus" class="status"></div>
     </div>
   </div>
 
   <!-- 2. Entry Screen -->
   <div id="entryScreen" class="container" style="display:none;">
     <div class="notice">
-      <strong>Important:</strong> Always verify extracted prescription/lab details and consult a qualified doctor or pharmacist before changing any medicine.
+      <strong>Safety Note:</strong>
+      <span>Always verify extracted prescription and lab details, and consult a qualified doctor or pharmacist before changing any medicine.</span>
     </div>
     <div class="card">
-      <h2>How would you like to start?</h2>
-      <div class="entry-grid">
-        <div class="card">
-          <h3>Upload Prescription</h3>
-          <p style="font-size:0.88rem;color:var(--muted);">Auto-fill patient profile and chronic medicines into your account.</p>
-          <input id="rxFile" type="file" accept="image/*,application/pdf" />
-          <div class="actions"><button id="extractRxBtn">Read & Fill Details</button></div>
-          <div id="rxStatus" class="status"></div>
+      <div class="card-header">
+        <div class="card-title-wrap">
+          <div class="sec-icon">+</div>
+          <h2>How would you like to start?</h2>
         </div>
-        <div class="card">
-          <h3>Open My Health Record</h3>
-          <p style="font-size:0.88rem;color:var(--muted);">View your saved medicines, lab reports, and symptoms or add new ones manually.</p>
-          <div class="actions"><button id="manualBtn" class="secondary">Open Health Record</button></div>
+      </div>
+      <div class="entry-grid">
+        <div class="mode-card">
+          <div>
+            <h3>Upload Prescription</h3>
+            <p class="card-desc">Scan a prescription photo or PDF to auto-fill your profile and chronic medications into your cloud record.</p>
+            <div class="upload-box">
+              <input id="rxFile" type="file" accept="image/*,application/pdf" />
+            </div>
+          </div>
+          <div>
+            <div class="actions"><button id="extractRxBtn" style="width:100%;">Read &amp; Fill Details</button></div>
+            <div id="rxStatus" class="status"></div>
+          </div>
+        </div>
+
+        <div class="mode-card">
+          <div>
+            <h3>Open My Health Record</h3>
+            <p class="card-desc">Review your saved medications, lab reports, symptom timeline, and doctor share links—or enter items manually.</p>
+          </div>
+          <div class="actions">
+            <button id="manualBtn" class="secondary" style="width:100%;">Open Health Record →</button>
+          </div>
         </div>
       </div>
     </div>
@@ -250,8 +679,33 @@
 
   <!-- 3. Main Health Record Screen -->
   <main id="appScreen" class="container" style="display:none;">
+    <!-- Summary Stats -->
+    <div class="stats-grid no-print">
+      <div class="stat-card">
+        <div class="stat-label">Medications</div>
+        <div class="stat-value" id="statMeds">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Lab Results</div>
+        <div class="stat-value" id="statLabs">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Timeline Events</div>
+        <div class="stat-value" id="statEvents">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Active GP Links</div>
+        <div class="stat-value" id="statShares">0</div>
+      </div>
+    </div>
+
     <section class="card">
-      <h2>Patient Profile</h2>
+      <div class="card-header">
+        <div class="card-title-wrap">
+          <div class="sec-icon">P</div>
+          <h2>Patient Profile</h2>
+        </div>
+      </div>
       <div class="grid">
         <div><label for="patientName">Patient Name</label><input id="patientName" placeholder="e.g., Arjun Nair" /></div>
         <div><label for="ageOrDob">Age / DOB</label><input id="ageOrDob" placeholder="e.g., 58 yrs" /></div>
@@ -262,24 +716,32 @@
     </section>
 
     <section class="card no-print">
-      <h2>Share Read-Only Summary with a GP Doctor</h2>
-      <p style="font-size:0.88rem;color:var(--muted);margin-top:0;">
-        Create a 7-day read-only link so a general practitioner can view your medications, lab flags, and symptom timeline. Revoke anytime.
-      </p>
-      <div class="actions">
-        <button id="createShareBtn" type="button">Generate 7-Day Doctor Link</button>
+      <div class="card-header">
+        <div class="card-title-wrap">
+          <div class="sec-icon">↗</div>
+          <h2>Share Read-Only Summary with a GP Doctor</h2>
+        </div>
+        <button id="createShareBtn" type="button">+ Generate 7-Day Doctor Link</button>
       </div>
+      <p class="card-desc">Create a private 7-day read-only link so a general practitioner can review your medications, lab flags, and symptom timeline without logging in. Revoke anytime.</p>
       <div id="shareStatus" class="status"></div>
-      <table>
-        <thead>
-          <tr><th>Link</th><th>Expires</th><th>Status</th><th></th></tr>
-        </thead>
-        <tbody id="shareTableBody"></tbody>
-      </table>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Share Link</th><th>Expires</th><th>Status</th><th>Action</th></tr>
+          </thead>
+          <tbody id="shareTableBody"></tbody>
+        </table>
+      </div>
     </section>
 
     <section class="card">
-      <h2>1. Current Chronic Medications, Vitamins & Supplements</h2>
+      <div class="card-header">
+        <div class="card-title-wrap">
+          <div class="sec-icon">1</div>
+          <h2>Current Chronic Medications, Vitamins &amp; Supplements</h2>
+        </div>
+      </div>
       <div class="grid no-print">
         <div style="position:relative;">
           <label for="medName">Medicine / Supplement Name</label>
@@ -300,17 +762,24 @@
         <div><label for="medStart">Start Date</label><input id="medStart" type="date" /></div>
       </div>
       <div class="no-print"><button id="addMedBtn">+ Add Medicine</button></div>
-      <table>
-        <thead>
-          <tr><th>Name</th><th>Dose</th><th>Frequency</th><th>Type</th><th>Started</th><th class="no-print"></th></tr>
-        </thead>
-        <tbody id="medTableBody"></tbody>
-      </table>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Name</th><th>Dose</th><th>Frequency</th><th>Type</th><th>Started</th><th class="no-print"></th></tr>
+          </thead>
+          <tbody id="medTableBody"></tbody>
+        </table>
+      </div>
     </section>
 
     <section class="card">
-      <h2>2. Lab Reports (Upload or Manual)</h2>
-      <div class="grid no-print" style="background:#f8fafc;padding:12px;border-radius:8px;border:1px solid var(--border);">
+      <div class="card-header">
+        <div class="card-title-wrap">
+          <div class="sec-icon">2</div>
+          <h2>Lab Reports (Upload or Manual)</h2>
+        </div>
+      </div>
+      <div class="grid lab-upload-bar no-print">
         <div>
           <label for="labFile">Upload Lab Report (Photo / PDF)</label>
           <input id="labFile" type="file" accept="image/*,application/pdf" />
@@ -321,7 +790,7 @@
       </div>
       <div id="labStatus" class="status no-print"></div>
 
-      <div class="grid no-print" style="margin-top:12px;">
+      <div class="grid no-print">
         <div><label for="labTest">Test Name</label><input id="labTest" placeholder="e.g., Creatinine, HbA1c" /></div>
         <div><label for="labValue">Value</label><input id="labValue" placeholder="e.g., 1.3" /></div>
         <div><label for="labUnit">Unit</label><input id="labUnit" placeholder="e.g., mg/dL, %" /></div>
@@ -337,16 +806,23 @@
         <div><label for="labDate">Report Date</label><input id="labDate" type="date" /></div>
       </div>
       <div class="no-print"><button id="addLabBtn" class="secondary">+ Add Lab Result</button></div>
-      <table>
-        <thead>
-          <tr><th>Test</th><th>Value</th><th>Unit</th><th>Flag</th><th>Date</th><th class="no-print"></th></tr>
-        </thead>
-        <tbody id="labTableBody"></tbody>
-      </table>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Test</th><th>Value</th><th>Unit</th><th>Flag</th><th>Date</th><th class="no-print"></th></tr>
+          </thead>
+          <tbody id="labTableBody"></tbody>
+        </table>
+      </div>
     </section>
 
     <section class="card">
-      <h2>3. New Disease / Symptom Timeline</h2>
+      <div class="card-header">
+        <div class="card-title-wrap">
+          <div class="sec-icon">3</div>
+          <h2>New Disease / Symptom Timeline</h2>
+        </div>
+      </div>
       <div class="grid no-print">
         <div>
           <label for="eventType">Category</label>
@@ -367,21 +843,28 @@
           </select>
         </div>
       </div>
-      <div class="no-print" style="margin-bottom:10px;">
+      <div class="no-print" style="margin-bottom:12px;">
         <label for="eventNotes">Notes</label>
         <input id="eventNotes" placeholder="e.g., Started 10 days after increasing dose" />
       </div>
       <div class="no-print"><button id="addEventBtn" class="secondary">+ Add to Timeline</button></div>
-      <table>
-        <thead>
-          <tr><th>Type</th><th>Symptom / Condition</th><th>Started</th><th>Severity</th><th>Notes</th><th class="no-print"></th></tr>
-        </thead>
-        <tbody id="eventTableBody"></tbody>
-      </table>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Type</th><th>Symptom / Condition</th><th>Started</th><th>Severity</th><th>Notes</th><th class="no-print"></th></tr>
+          </thead>
+          <tbody id="eventTableBody"></tbody>
+        </table>
+      </div>
     </section>
 
     <section class="card">
-      <h2>4. GP Visit Check & Safety Summary</h2>
+      <div class="card-header">
+        <div class="card-title-wrap">
+          <div class="sec-icon">4</div>
+          <h2>GP Visit Check &amp; Safety Summary</h2>
+        </div>
+      </div>
       <div class="grid">
         <div>
           <label for="newItem">New Medicine Suggested by GP (Optional)</label>
@@ -399,7 +882,12 @@
     </section>
 
     <section class="card">
-      <h2>5. Safety Analysis Report for Patient & GP</h2>
+      <div class="card-header">
+        <div class="card-title-wrap">
+          <div class="sec-icon">5</div>
+          <h2>Safety Analysis Report for Patient &amp; GP</h2>
+        </div>
+      </div>
       <div id="result">Add your medications, lab results, or new symptoms above and click "Run Safety Check".</div>
     </section>
   </main>
@@ -441,11 +929,12 @@
     }
 
     function showAuth() {
-      authScreen.style.display = "grid";
+      authScreen.style.display = "block";
       entryScreen.style.display = "none";
       appScreen.style.display = "none";
       switchModeBtn.style.display = "none";
       logoutBtn.style.display = "none";
+      userEmailBadge.style.display = "none";
       userEmailBadge.textContent = "";
     }
     function showEntry() {
@@ -454,6 +943,7 @@
       appScreen.style.display = "none";
       switchModeBtn.style.display = "none";
       logoutBtn.style.display = "inline-block";
+      userEmailBadge.style.display = "inline-flex";
     }
     function showApp() {
       authScreen.style.display = "none";
@@ -461,6 +951,7 @@
       appScreen.style.display = "grid";
       switchModeBtn.style.display = "inline-block";
       logoutBtn.style.display = "inline-block";
+      userEmailBadge.style.display = "inline-flex";
     }
 
     function fileToBase64(file) {
@@ -470,6 +961,16 @@
         reader.onerror = reject;
         reader.readAsDataURL(file);
       });
+    }
+
+    function updateStats() {
+      document.getElementById("statMeds").textContent = meds.length;
+      document.getElementById("statLabs").textContent = labs.length;
+      document.getElementById("statEvents").textContent = events.length;
+      const activeShares = shareLinks.filter(
+        (s) => s.is_active && new Date(s.expires_at).getTime() > Date.now()
+      ).length;
+      document.getElementById("statShares").textContent = activeShares;
     }
 
     async function loadUserData() {
@@ -497,6 +998,7 @@
       renderLabs();
       renderEvents();
       renderShareLinks();
+      updateStats();
     }
 
     async function saveProfile() {
@@ -528,13 +1030,14 @@
           const url = `${window.location.origin}/doctor/${s.token}`;
           const expired = new Date(s.expires_at).getTime() <= Date.now();
           const status = !s.is_active ? "Revoked" : expired ? "Expired" : "Active";
+          const pillCls = status === "Active" ? "pill pill-active" : "pill";
           return `
             <tr>
               <td><div class="share-url">${url}</div></td>
               <td>${new Date(s.expires_at).toLocaleDateString()}</td>
-              <td><strong>${status}</strong></td>
-              <td>
-                <button class="secondary" style="padding:4px 8px;font-size:0.8rem;" onclick="copyShareUrl('${url}')">Copy</button>
+              <td><span class="${pillCls}">${status}</span></td>
+              <td style="white-space:nowrap;">
+                <button class="secondary" style="padding:5px 10px;font-size:0.78rem;" onclick="copyShareUrl('${url}')">Copy</button>
                 ${s.is_active ? `<button class="danger" onclick="revokeShareLink('${s.token}')">Revoke</button>` : ""}
               </td>
             </tr>
@@ -579,22 +1082,49 @@
     function renderMeds() {
       const tbody = document.getElementById("medTableBody");
       tbody.innerHTML = meds.length
-        ? meds.map((m) => `<tr><td><strong>${m.name}</strong></td><td>${m.dose || "-"}</td><td>${m.freq || "-"}</td><td>${m.type || "Prescription"}</td><td>${m.start_date || "-"}</td><td class="no-print"><button class="danger" onclick="deleteRow('medications','${m.id}')">Remove</button></td></tr>`).join("")
+        ? meds
+            .map(
+              (m) =>
+                `<tr><td><strong>${m.name}</strong></td><td>${m.dose || "-"}</td><td>${m.freq || "-"}</td><td><span class="pill">${m.type || "Prescription"}</span></td><td>${m.start_date || "-"}</td><td class="no-print"><button class="danger" onclick="deleteRow('medications','${m.id}')">Remove</button></td></tr>`
+            )
+            .join("")
         : '<tr><td colspan="6" style="color:#64748b;">No medications saved yet.</td></tr>';
     }
+
     function renderLabs() {
       const tbody = document.getElementById("labTableBody");
       tbody.innerHTML = labs.length
-        ? labs.map((l) => {
-            const cls = l.flag === "High" ? "badge-high" : l.flag === "Low" ? "badge-low" : "";
-            return `<tr><td><strong>${l.test}</strong></td><td>${l.value}</td><td>${l.unit || "-"}</td><td class="${cls}">${l.flag || "-"}</td><td>${l.report_date || "-"}</td><td class="no-print"><button class="danger" onclick="deleteRow('lab_results','${l.id}')">Remove</button></td></tr>`;
-          }).join("")
+        ? labs
+            .map((l) => {
+              const pillCls =
+                l.flag === "High"
+                  ? "pill pill-high"
+                  : l.flag === "Low"
+                  ? "pill pill-low"
+                  : l.flag === "Normal"
+                  ? "pill pill-normal"
+                  : "pill";
+              const flagCell = l.flag ? `<span class="${pillCls}">${l.flag}</span>` : "-";
+              return `<tr><td><strong>${l.test}</strong></td><td>${l.value}</td><td>${l.unit || "-"}</td><td>${flagCell}</td><td>${l.report_date || "-"}</td><td class="no-print"><button class="danger" onclick="deleteRow('lab_results','${l.id}')">Remove</button></td></tr>`;
+            })
+            .join("")
         : '<tr><td colspan="6" style="color:#64748b;">No lab results saved yet.</td></tr>';
     }
+
     function renderEvents() {
       const tbody = document.getElementById("eventTableBody");
       tbody.innerHTML = events.length
-        ? events.map((ev) => `<tr><td>${ev.event_type}</td><td><strong>${ev.name}</strong></td><td>${ev.event_date || "-"}</td><td>${ev.severity}</td><td>${ev.notes || "-"}</td><td class="no-print"><button class="danger" onclick="deleteRow('health_events','${ev.id}')">Remove</button></td></tr>`).join("")
+        ? events
+            .map((ev) => {
+              const sevCls =
+                ev.severity === "Severe"
+                  ? "pill pill-high"
+                  : ev.severity === "Moderate"
+                  ? "pill pill-warn"
+                  : "pill";
+              return `<tr><td>${ev.event_type}</td><td><strong>${ev.name}</strong></td><td>${ev.event_date || "-"}</td><td><span class="${sevCls}">${ev.severity}</span></td><td>${ev.notes || "-"}</td><td class="no-print"><button class="danger" onclick="deleteRow('health_events','${ev.id}')">Remove</button></td></tr>`;
+            })
+            .join("")
         : '<tr><td colspan="6" style="color:#64748b;">No symptoms or new diseases logged yet.</td></tr>';
     }
 
@@ -674,7 +1204,7 @@
       await loadUserData();
     });
 
-    // Prescription Upload -> Fill inputs + Save to Supabase with clear diagnostics
+    // Prescription Upload -> Fill inputs + Save to Supabase
     document.getElementById("extractRxBtn").addEventListener("click", async () => {
       const file = document.getElementById("rxFile").files[0];
       if (!file) return alert("Please select a prescription file.");
