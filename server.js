@@ -32,7 +32,24 @@ const supabaseAdmin = supabaseServiceKey
     })
   : null;
 
-app.use(express.json({ limit: "12mb" }));
+const MODEL_CHAIN = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.6-flash"];
+
+async function generateWithFallback(contents, config = undefined) {
+  let lastErr;
+  for (const model of MODEL_CHAIN) {
+    try {
+      const params = { model, contents };
+      if (config) params.config = config;
+      return await ai.models.generateContent(params);
+    } catch (err) {
+      lastErr = err;
+      console.error(`Model ${model} failed:`, err?.message || err);
+    }
+  }
+  throw lastErr;
+}
+
+app.use(express.json({ limit: "15mb" }));
 
 function safeParseJsonObject(text) {
   const cleaned = String(text || "")
@@ -218,17 +235,18 @@ app.get("/api/config", (req, res) => {
   });
 });
 
-// 1. Extract Prescription (normalized output)
+// 1. Extract Prescription (strict JSON + model fallback + clear errors)
 app.post("/api/extract-prescription", async (req, res) => {
   try {
     const { base64Data, mimeType } = req.body || {};
-    if (!base64Data || !mimeType) {
+    if (!base64Data) {
       return res.status(400).json({ error: "Please upload a prescription image or PDF." });
     }
+    const resolvedMime = mimeType || "application/pdf";
 
     const prompt = `
 Extract patient and prescription details from this document.
-Return ONLY valid JSON (no markdown fences) with this exact structure:
+Return ONLY valid JSON with this exact structure:
 {
   "patientName": "",
   "ageOrDob": "",
@@ -240,13 +258,13 @@ Return ONLY valid JSON (no markdown fences) with this exact structure:
     { "name": "", "dose": "", "freq": "", "type": "Prescription", "start": "" }
   ]
 }
-If a field is unreadable or missing, use an empty string "".
+Use YYYY-MM-DD for dates if visible, otherwise "". If a field is unreadable or missing, use "".
 `;
 
-    const response = await ai.models.generateContent({
-      model: "gemini-3.5-flash-lite",
-      contents: [{ inlineData: { data: base64Data, mimeType } }, prompt],
-    });
+    const response = await generateWithFallback(
+      [{ inlineData: { data: base64Data, mimeType: resolvedMime } }, prompt],
+      { responseMimeType: "application/json" }
+    );
 
     const parsed = safeParseJsonObject(response.text);
     const rawMeds = Array.isArray(parsed.medications)
@@ -276,21 +294,24 @@ If a field is unreadable or missing, use an empty string "".
     res.json({ extracted: normalized });
   } catch (err) {
     console.error("Prescription extract error:", err);
-    res.status(500).json({ error: "Could not read prescription clearly. Try a sharper image or enter manually." });
+    res.status(500).json({
+      error: `Prescription read error: ${err?.message || "Unknown server error"}`,
+    });
   }
 });
 
-// 2. Extract Lab Report
+// 2. Extract Lab Report (strict JSON + model fallback + clear errors)
 app.post("/api/extract-lab", async (req, res) => {
   try {
     const { base64Data, mimeType } = req.body || {};
-    if (!base64Data || !mimeType) {
+    if (!base64Data) {
       return res.status(400).json({ error: "Please upload a lab report image or PDF." });
     }
+    const resolvedMime = mimeType || "application/pdf";
 
     const prompt = `
 Extract key lab test results from this medical lab report.
-Return ONLY valid JSON (no markdown fences) with this exact structure:
+Return ONLY valid JSON with this exact structure:
 {
   "reportDate": "",
   "labName": "",
@@ -298,13 +319,14 @@ Return ONLY valid JSON (no markdown fences) with this exact structure:
     { "test": "", "value": "", "unit": "", "flag": "" }
   ]
 }
+Use YYYY-MM-DD for reportDate if visible, otherwise "".
 For "flag", use "High", "Low", "Normal", or "" if not shown on the report.
 `;
 
-    const response = await ai.models.generateContent({
-      model: "gemini-3.5-flash-lite",
-      contents: [{ inlineData: { data: base64Data, mimeType } }, prompt],
-    });
+    const response = await generateWithFallback(
+      [{ inlineData: { data: base64Data, mimeType: resolvedMime } }, prompt],
+      { responseMimeType: "application/json" }
+    );
 
     const parsed = safeParseJsonObject(response.text);
     const rawResults = Array.isArray(parsed.results) ? parsed.results : [];
@@ -325,7 +347,9 @@ For "flag", use "High", "Low", "Normal", or "" if not shown on the report.
     res.json({ extracted: normalized });
   } catch (err) {
     console.error("Lab extract error:", err);
-    res.status(500).json({ error: "Could not read lab report clearly. Try a sharper image or enter manually." });
+    res.status(500).json({
+      error: `Lab read error: ${err?.message || "Unknown server error"}`,
+    });
   }
 });
 
@@ -359,15 +383,12 @@ Respond clearly using these exact headings (short, scannable bullet points for a
 Include a brief disclaimer that this is educational decision support only and never to stop or change a prescription without a qualified doctor or pharmacist. Do not invent reference ranges not present in the data.
 `;
 
-    const response = await ai.models.generateContent({
-      model: "gemini-3.5-flash-lite",
-      contents: prompt,
-    });
+    const response = await generateWithFallback(prompt);
 
     res.json({ result: response.text || "No response generated." });
   } catch (err) {
     console.error("Gemini error:", err);
-    res.status(500).json({ error: "Failed to run safety analysis. Check server logs." });
+    res.status(500).json({ error: `Safety analysis error: ${err?.message || "Check server logs."}` });
   }
 });
 
