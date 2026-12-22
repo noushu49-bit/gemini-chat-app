@@ -23,7 +23,7 @@ if (!sitePassword) {
 
 const ai = new GoogleGenAI({ apiKey });
 
-app.use(express.json({ limit: "10mb" }));
+app.use(express.json({ limit: "12mb" }));
 
 // HTTP Basic Auth (Username: demo, Password: SITE_PASSWORD)
 app.use((req, res, next) => {
@@ -43,6 +43,7 @@ app.use((req, res, next) => {
 
 app.use(express.static(path.join(__dirname, "public")));
 
+// 1. Extract Prescription
 app.post("/api/extract-prescription", async (req, res) => {
   try {
     const { base64Data, mimeType } = req.body || {};
@@ -69,10 +70,7 @@ If a field is unreadable or missing, use an empty string "".
 
     const response = await ai.models.generateContent({
       model: "gemini-3.5-flash-lite",
-      contents: [
-        { inlineData: { data: base64Data, mimeType } },
-        prompt,
-      ],
+      contents: [{ inlineData: { data: base64Data, mimeType } }, prompt],
     });
 
     const raw = (response.text || "")
@@ -88,38 +86,73 @@ If a field is unreadable or missing, use an empty string "".
   }
 });
 
-app.post("/api/analyze", async (req, res) => {
+// 2. Extract Lab Report
+app.post("/api/extract-lab", async (req, res) => {
   try {
-    const { patient, meds, newItem, symptom, labs, historyNotes } = req.body || {};
-
-    if ((!meds || meds.length === 0) && !newItem && !symptom) {
-      return res.status(400).json({ error: "Please add at least one medication, new prescription, or symptom." });
+    const { base64Data, mimeType } = req.body || {};
+    if (!base64Data || !mimeType) {
+      return res.status(400).json({ error: "Please upload a lab report image or PDF." });
     }
 
     const prompt = `
-You are a clinical medication-safety support assistant designed to help patients and general doctors catch:
-1. Medication duplication (same active ingredient or overlapping drug class).
-2. Drug-drug interactions (including chronic medications + new prescription).
-3. Drug-vitamin/supplement interactions.
-4. Drug-food / alcohol / beverage interactions.
-5. Prescribing cascades (whether a new or acute symptom could actually be a side effect or interaction from an existing medication, suggesting questions the patient can ask their doctor about adjusting/switching a current drug instead of adding another medication).
+Extract key lab test results from this medical lab report.
+Return ONLY valid JSON (no markdown fences) with this exact structure:
+{
+  "reportDate": "",
+  "labName": "",
+  "results": [
+    { "test": "", "value": "", "unit": "", "flag": "" }
+  ]
+}
+For "flag", use "High", "Low", "Normal", or "" if not shown on the report.
+`;
+
+    const response = await ai.models.generateContent({
+      model: "gemini-3.5-flash-lite",
+      contents: [{ inlineData: { data: base64Data, mimeType } }, prompt],
+    });
+
+    const raw = (response.text || "")
+      .trim()
+      .replace(/^```json\s*/i, "")
+      .replace(/```$/i, "")
+      .trim();
+    const parsed = JSON.parse(raw);
+    res.json({ extracted: parsed });
+  } catch (err) {
+    console.error("Lab extract error:", err);
+    res.status(500).json({ error: "Could not read lab report clearly. Try a sharper image or enter manually." });
+  }
+});
+
+// 3. Chronic-Care & GP Doctor Safety Analysis
+app.post("/api/analyze", async (req, res) => {
+  try {
+    const { patient, meds, events, labs, newItem, historyNotes } = req.body || {};
+
+    if ((!meds || meds.length === 0) && (!events || events.length === 0) && !newItem) {
+      return res.status(400).json({ error: "Please add at least one medication, symptom/disease event, or new medicine." });
+    }
+
+    const prompt = `
+You are a clinical medication-safety support assistant designed specifically for patients on chronic medications visiting a general practitioner (GP) who does not know their full specialist history.
 
 Patient Profile: ${JSON.stringify(patient || {}, null, 2)}
-Current Medications & Supplements: ${JSON.stringify(meds || [], null, 2)}
-New Medicine / Prescription Being Considered: ${newItem || "None"}
-New Symptom / Unusual Change: ${symptom || "None"}
-Recent Lab Results / Vitals: ${labs || "None"}
+Current Chronic Medications & Supplements: ${JSON.stringify(meds || [], null, 2)}
+Symptom / New Disease Timeline (with onset dates): ${JSON.stringify(events || [], null, 2)}
+Lab Results (with dates/flags): ${JSON.stringify(labs || [], null, 2)}
+New Medicine Being Considered by GP: ${newItem || "None"}
 Past History / Notes: ${historyNotes || "None"}
 
-Respond clearly using these exact headings (use plain, easy-to-read bullet points):
-1. **Risk Summary** (Low / Moderate / High / Urgent — with a 1-sentence reason)
-2. **Duplicate Ingredients / Same-Class Overlap**
-3. **Drug–Drug & Drug–Supplement Interactions**
+Respond clearly using these exact headings (short, scannable bullet points for a busy GP doctor):
+1. **Risk Summary** (Low / Moderate / High / Urgent — 1 sentence reason)
+2. **GP Quick-View: Could the New Symptom/Condition Be Medicine-Related?** (Check onset dates of symptoms/diseases vs. medication start dates and lab changes to spot possible prescribing cascades or side effects)
+3. **Compatibility of New Medicine** (Check duplication, same-class overlap, drug–drug, drug–supplement, and renal/hepatic caution based on provided labs)
 4. **Drug–Food & Lifestyle Interactions**
-5. **Could the Symptom Be Medication-Related? (Prescribing Cascade Check)**
-6. **Questions to Ask the Doctor or Pharmacist**
+5. **Possible Future Complications to Monitor** (Based on chronic medication history & lab trends)
+6. **Questions for the Doctor Before Adding Another Pill** (e.g., whether an existing dose can be adjusted or switched instead of adding a new drug)
 
-Always include a brief disclaimer at the end reminding the user that this is educational decision support only and never to stop or change a prescription without a qualified doctor or pharmacist. Do not invent specific lab ranges if not provided.
+Include a brief disclaimer that this is educational decision support only and never to stop or change a prescription without a qualified doctor or pharmacist. Do not invent reference ranges not present in the data.
 `;
 
     const response = await ai.models.generateContent({

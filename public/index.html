@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MedSafe — Medication Safety & Health Record</title>
+  <title>MedSafe — Chronic Care & GP Safety Record</title>
   <style>
     :root {
       --bg: #f4f7fb;
@@ -38,7 +38,7 @@
     header h1 { margin: 0; font-size: 1.35rem; }
     header p { margin: 4px 0 0; font-size: 0.9rem; opacity: 0.92; }
     .container {
-      max-width: 980px;
+      max-width: 1000px;
       margin: 24px auto;
       padding: 0 16px 48px;
       display: grid;
@@ -53,14 +53,10 @@
     }
     .card h2 {
       margin: 0 0 12px;
-      font-size: 1.1rem;
+      font-size: 1.08rem;
       color: var(--primary-dark);
     }
-    .card h3 {
-      margin: 0 0 8px;
-      font-size: 1.02rem;
-      color: var(--text);
-    }
+    .card h3 { margin: 0 0 8px; font-size: 1rem; }
     .notice {
       background: var(--warn-bg);
       border: 1px solid var(--warn-border);
@@ -71,13 +67,13 @@
     }
     .grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
       gap: 12px;
       margin-bottom: 12px;
     }
     .entry-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
       gap: 16px;
       margin-top: 12px;
     }
@@ -97,14 +93,14 @@
       font-family: inherit;
       background: #fff;
     }
-    textarea { min-height: 70px; resize: vertical; }
+    textarea { min-height: 68px; resize: vertical; }
     button {
       background: var(--primary);
       color: #fff;
       border: none;
       border-radius: 8px;
-      padding: 10px 16px;
-      font-size: 0.92rem;
+      padding: 9px 15px;
+      font-size: 0.9rem;
       font-weight: 600;
       cursor: pointer;
     }
@@ -130,7 +126,7 @@
       border: 1px solid var(--border);
       border-radius: 8px;
       box-shadow: 0 8px 20px rgba(15, 23, 42, 0.12);
-      max-height: 220px;
+      max-height: 210px;
       overflow-y: auto;
       margin-top: 2px;
     }
@@ -147,25 +143,23 @@
       width: 100%;
       border-collapse: collapse;
       margin-top: 10px;
-      font-size: 0.9rem;
+      font-size: 0.88rem;
     }
     th, td {
       text-align: left;
       padding: 8px;
       border-bottom: 1px solid var(--border);
     }
-    th { color: var(--muted); font-size: 0.8rem; }
+    th { color: var(--muted); font-size: 0.78rem; }
+    .badge-high { color: #b91c1c; font-weight: 700; }
+    .badge-low { color: #1d4ed8; font-weight: 700; }
     .actions {
       display: flex;
       flex-wrap: wrap;
       gap: 10px;
-      margin-top: 14px;
+      margin-top: 12px;
     }
-    #rxStatus {
-      margin-top: 10px;
-      font-size: 0.88rem;
-      color: var(--primary-dark);
-    }
+    .status { margin-top: 8px; font-size: 0.86rem; color: var(--primary-dark); }
     #result {
       white-space: pre-wrap;
       background: #f8fafc;
@@ -180,97 +174,65 @@
       button, .no-print { display: none !important; }
       .card { box-shadow: none; border: 1px solid #ccc; }
       #entryScreen { display: none !important; }
-      #appScreen { display: block !important; }
+      #appScreen { display: grid !important; }
     }
   </style>
 </head>
 <body>
   <header>
     <div>
-      <h1>MedSafe — Personal Medication Safety & Health Record</h1>
-      <p>Phase 1 MVP • Duplication, drug/food/supplement checks & prescribing-cascade support</p>
+      <h1>MedSafe — Chronic Care & GP Safety Record</h1>
+      <p>Help any GP doctor see your chronic meds, lab trends & symptom timeline before prescribing</p>
     </div>
     <button id="switchModeBtn" class="secondary no-print" style="display:none;">Upload / Switch Mode</button>
   </header>
 
-  <!-- 1. Entry Screen (shown before dashboard) -->
+  <!-- Entry Screen -->
   <div id="entryScreen" class="container">
     <div class="notice">
-      <strong>Important:</strong> Phase 1 stores data locally in this browser. AI checks are educational decision support only—never stop or change a prescription without consulting a doctor or pharmacist.
+      <strong>Important:</strong> Phase 1 stores data locally in this browser. Always verify extracted details and consult a qualified doctor or pharmacist before changing any medicine.
     </div>
-
     <div class="card">
       <h2>How would you like to start?</h2>
       <div class="entry-grid">
         <div class="card">
-          <h3>Upload Prescription (Auto-Fill)</h3>
-          <p style="font-size:0.9rem;color:var(--muted);">
-            Upload a prescription photo or PDF. Details and medicines will auto-fill so you can review and edit before saving.
-          </p>
+          <h3>Upload Prescription</h3>
+          <p style="font-size:0.88rem;color:var(--muted);">Auto-fill patient profile and chronic medicines from a photo or PDF.</p>
           <input id="rxFile" type="file" accept="image/*,application/pdf" />
-          <div class="actions">
-            <button id="extractBtn">Read & Auto-Fill</button>
-          </div>
-          <div id="rxStatus"></div>
+          <div class="actions"><button id="extractRxBtn">Read Prescription</button></div>
+          <div id="rxStatus" class="status"></div>
         </div>
-
         <div class="card">
           <h3>Add Details Manually</h3>
-          <p style="font-size:0.9rem;color:var(--muted);">
-            Start directly with a blank form—enter patient profile, medications (with brand autocomplete), labs, and symptoms.
-          </p>
-          <div class="actions">
-            <button id="manualBtn" class="secondary">Continue Manually</button>
-          </div>
+          <p style="font-size:0.88rem;color:var(--muted);">Open your health record directly and add medicines, lab reports, or new symptoms.</p>
+          <div class="actions"><button id="manualBtn" class="secondary">Open Health Record</button></div>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- 2. Main App Screen -->
+  <!-- Main Health Record Screen -->
   <main id="appScreen" class="container" style="display:none;">
-    <div class="notice">
-      <strong>Educational Support Only:</strong> Always verify extracted prescription fields and consult a qualified doctor or pharmacist before altering doses or medications.
-    </div>
-
     <section class="card">
       <h2>Patient Profile</h2>
       <div class="grid">
-        <div>
-          <label for="patientName">Patient Name</label>
-          <input id="patientName" placeholder="e.g., Arjun Nair" />
-        </div>
-        <div>
-          <label for="ageOrDob">Age / DOB</label>
-          <input id="ageOrDob" placeholder="e.g., 58 yrs" />
-        </div>
-        <div>
-          <label for="doctorName">Prescribing Doctor</label>
-          <input id="doctorName" placeholder="e.g., Dr. Menon" />
-        </div>
-        <div>
-          <label for="allergies">Known Allergies</label>
-          <input id="allergies" placeholder="e.g., Penicillin, Sulfa" />
-        </div>
+        <div><label for="patientName">Patient Name</label><input id="patientName" placeholder="e.g., Arjun Nair" /></div>
+        <div><label for="ageOrDob">Age / DOB</label><input id="ageOrDob" placeholder="e.g., 58 yrs" /></div>
+        <div><label for="doctorName">Primary Specialist</label><input id="doctorName" placeholder="e.g., Dr. Menon (Cardiology)" /></div>
+        <div><label for="allergies">Known Allergies</label><input id="allergies" placeholder="e.g., Penicillin, Sulfa" /></div>
       </div>
     </section>
 
     <section class="card">
-      <h2>1. Current Medications, Vitamins & Supplements</h2>
+      <h2>1. Current Chronic Medications, Vitamins & Supplements</h2>
       <div class="grid no-print">
         <div style="position:relative;">
           <label for="medName">Medicine / Supplement Name</label>
-          <input id="medName" autocomplete="off" placeholder="Type starting letter (e.g., A, M, D, T)..." />
+          <input id="medName" autocomplete="off" placeholder="Type starting letter (A, M, D, T)..." />
           <div id="brandSuggestions" class="suggestions" style="display:none;"></div>
         </div>
-        <div>
-          <label for="medDose">Dose</label>
-          <input id="medDose" placeholder="e.g., 500 mg" />
-        </div>
-        <div>
-          <label for="medFreq">Frequency</label>
-          <input id="medFreq" placeholder="e.g., Twice daily" />
-        </div>
+        <div><label for="medDose">Dose</label><input id="medDose" placeholder="e.g., 500 mg" /></div>
+        <div><label for="medFreq">Frequency</label><input id="medFreq" placeholder="e.g., Twice daily" /></div>
         <div>
           <label for="medType">Type</label>
           <select id="medType">
@@ -280,67 +242,121 @@
             <option value="Supplement/Herbal">Supplement / Herbal</option>
           </select>
         </div>
-        <div>
-          <label for="medStart">Start Date</label>
-          <input id="medStart" type="date" />
-        </div>
+        <div><label for="medStart">Start Date</label><input id="medStart" type="date" /></div>
       </div>
-      <div class="no-print">
-        <button id="addMedBtn">+ Add to List</button>
-      </div>
-
+      <div class="no-print"><button id="addMedBtn">+ Add Medicine</button></div>
       <table>
         <thead>
-          <tr>
-            <th>Name</th>
-            <th>Dose</th>
-            <th>Frequency</th>
-            <th>Type</th>
-            <th>Started</th>
-            <th class="no-print"></th>
-          </tr>
+          <tr><th>Name</th><th>Dose</th><th>Frequency</th><th>Type</th><th>Started</th><th class="no-print"></th></tr>
         </thead>
         <tbody id="medTableBody"></tbody>
       </table>
     </section>
 
     <section class="card">
-      <h2>2. New Prescription, Symptoms & Lab Notes</h2>
+      <h2>2. Lab Reports (Upload or Manual)</h2>
+      <div class="grid no-print" style="background:#f8fafc;padding:12px;border-radius:8px;border:1px solid var(--border);">
+        <div>
+          <label for="labFile">Upload Lab Report (Photo / PDF)</label>
+          <input id="labFile" type="file" accept="image/*,application/pdf" />
+        </div>
+        <div style="display:flex;align-items:flex-end;">
+          <button id="extractLabBtn" type="button">Read Lab Report</button>
+        </div>
+      </div>
+      <div id="labStatus" class="status no-print"></div>
+
+      <div class="grid no-print" style="margin-top:12px;">
+        <div><label for="labTest">Test Name</label><input id="labTest" placeholder="e.g., Creatinine, HbA1c" /></div>
+        <div><label for="labValue">Value</label><input id="labValue" placeholder="e.g., 1.3" /></div>
+        <div><label for="labUnit">Unit</label><input id="labUnit" placeholder="e.g., mg/dL, %" /></div>
+        <div>
+          <label for="labFlag">Flag</label>
+          <select id="labFlag">
+            <option value="">Not specified</option>
+            <option value="High">High</option>
+            <option value="Low">Low</option>
+            <option value="Normal">Normal</option>
+          </select>
+        </div>
+        <div><label for="labDate">Report Date</label><input id="labDate" type="date" /></div>
+      </div>
+      <div class="no-print"><button id="addLabBtn" class="secondary">+ Add Lab Result</button></div>
+      <table>
+        <thead>
+          <tr><th>Test</th><th>Value</th><th>Unit</th><th>Flag</th><th>Date</th><th class="no-print"></th></tr>
+        </thead>
+        <tbody id="labTableBody"></tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2>3. New Disease / Symptom Timeline (Helps GPs Spot Medicine Causes)</h2>
+      <div class="grid no-print">
+        <div>
+          <label for="eventType">Category</label>
+          <select id="eventType">
+            <option value="Symptom">New Symptom / Side Effect</option>
+            <option value="Acute Condition">Acute Illness / New Diagnosis</option>
+            <option value="Unusual Change">Unusual Body Change</option>
+          </select>
+        </div>
+        <div><label for="eventName">Symptom / Disease Name</label><input id="eventName" placeholder="e.g., Dry cough, leg swelling, dizziness" /></div>
+        <div><label for="eventDate">When did it start?</label><input id="eventDate" type="date" /></div>
+        <div>
+          <label for="eventSeverity">Severity</label>
+          <select id="eventSeverity">
+            <option value="Mild">Mild</option>
+            <option value="Moderate">Moderate</option>
+            <option value="Severe">Severe</option>
+          </select>
+        </div>
+      </div>
+      <div class="no-print" style="margin-bottom:10px;">
+        <label for="eventNotes">Notes (e.g., started after new BP tablet?)</label>
+        <input id="eventNotes" placeholder="e.g., Worse at night, started 10 days after increasing dose" />
+      </div>
+      <div class="no-print"><button id="addEventBtn" class="secondary">+ Add to Timeline</button></div>
+      <table>
+        <thead>
+          <tr><th>Type</th><th>Symptom / Condition</th><th>Started</th><th>Severity</th><th>Notes</th><th class="no-print"></th></tr>
+        </thead>
+        <tbody id="eventTableBody"></tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2>4. GP Visit Check & Safety Summary</h2>
       <div class="grid">
         <div>
-          <label for="newItem">New Medicine Prescribed / Considering</label>
+          <label for="newItem">New Medicine Suggested by GP (Optional)</label>
           <input id="newItem" placeholder="e.g., Ibuprofen 400 mg, Azithromycin" />
         </div>
-        <div>
-          <label for="symptom">Unusual Change / Acute Symptom</label>
-          <input id="symptom" placeholder="e.g., Dry cough, dizziness, stomach pain" />
-        </div>
-      </div>
-      <div style="margin-bottom: 10px;">
-        <label for="labs">Recent Lab Results / Vitals (Optional)</label>
-        <input id="labs" placeholder="e.g., BP 145/90, Creatinine 1.3, HbA1c 7.4%" />
       </div>
       <div>
-        <label for="historyNotes">Past Medicine Reactions / Doctor Notes (Optional)</label>
-        <textarea id="historyNotes" placeholder="e.g., Started BP tablet 2 weeks ago; note any unusual changes"></textarea>
+        <label for="historyNotes">Past Reactions / Doctor Notes (Optional)</label>
+        <textarea id="historyNotes" placeholder="e.g., Chronic diabetes & hypertension; allergic to penicillin"></textarea>
       </div>
-
       <div class="actions no-print">
         <button id="analyzeBtn">Run Safety Check</button>
-        <button id="printBtn" class="secondary">Print / Save Doctor Summary PDF</button>
+        <button id="printBtn" class="secondary">Print / Save GP Summary PDF</button>
         <button id="clearBtn" class="secondary">Clear All Data</button>
       </div>
     </section>
 
     <section class="card">
-      <h2>3. Safety Analysis Report</h2>
-      <div id="result">Add your medications or symptoms above and click "Run Safety Check".</div>
+      <h2>5. Safety Analysis Report for Patient & GP</h2>
+      <div id="result">Add your medications, lab results, or new symptoms above and click "Run Safety Check".</div>
     </section>
   </main>
 
   <script>
-    const MEDS_KEY = "medsafe_meds_v1";
-    const PROFILE_KEY = "medsafe_profile_v1";
+    const KEYS = {
+      meds: "medsafe_meds_v2",
+      labs: "medsafe_labs_v2",
+      events: "medsafe_events_v2",
+      profile: "medsafe_profile_v2",
+    };
 
     const MEDICINE_BRANDS = [
       { brand: "Augmentin 625 Duo", salt: "Amoxicillin + Clavulanate", type: "Prescription" },
@@ -352,101 +368,93 @@
       { brand: "Metformin SR 500", salt: "Metformin", type: "Prescription" },
       { brand: "Pan-D", salt: "Pantoprazole + Domperidone", type: "Prescription" },
       { brand: "Shelcal 500", salt: "Calcium + Vitamin D3", type: "Vitamin" },
-      { brand: "Telma 40", salt: "Telmisartan", type: "Prescription" }
+      { brand: "Telma 40", salt: "Telmisartan", type: "Prescription" },
     ];
 
-    let meds = JSON.parse(localStorage.getItem(MEDS_KEY) || "[]");
+    let meds = JSON.parse(localStorage.getItem(KEYS.meds) || "[]");
+    let labs = JSON.parse(localStorage.getItem(KEYS.labs) || "[]");
+    let events = JSON.parse(localStorage.getItem(KEYS.events) || "[]");
 
     const entryScreen = document.getElementById("entryScreen");
     const appScreen = document.getElementById("appScreen");
     const switchModeBtn = document.getElementById("switchModeBtn");
-    const medTableBody = document.getElementById("medTableBody");
     const resultBox = document.getElementById("result");
-    const medNameInput = document.getElementById("medName");
-    const suggestionsBox = document.getElementById("brandSuggestions");
 
     function showApp() {
       entryScreen.style.display = "none";
       appScreen.style.display = "grid";
       switchModeBtn.style.display = "inline-block";
     }
-
     function showEntry() {
       appScreen.style.display = "none";
       entryScreen.style.display = "grid";
       switchModeBtn.style.display = "none";
     }
+    function fileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result.split(",")[1]);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
 
     function saveProfile() {
-      const profile = {
+      localStorage.setItem(KEYS.profile, JSON.stringify({
         patientName: document.getElementById("patientName").value.trim(),
         ageOrDob: document.getElementById("ageOrDob").value.trim(),
         doctorName: document.getElementById("doctorName").value.trim(),
         allergies: document.getElementById("allergies").value.trim(),
         historyNotes: document.getElementById("historyNotes").value.trim(),
-      };
-      localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
+      }));
     }
-
     function loadProfile() {
-      const profile = JSON.parse(localStorage.getItem(PROFILE_KEY) || "{}");
-      if (profile.patientName) document.getElementById("patientName").value = profile.patientName;
-      if (profile.ageOrDob) document.getElementById("ageOrDob").value = profile.ageOrDob;
-      if (profile.doctorName) document.getElementById("doctorName").value = profile.doctorName;
-      if (profile.allergies) document.getElementById("allergies").value = profile.allergies;
-      if (profile.historyNotes) document.getElementById("historyNotes").value = profile.historyNotes;
+      const p = JSON.parse(localStorage.getItem(KEYS.profile) || "{}");
+      if (p.patientName) document.getElementById("patientName").value = p.patientName;
+      if (p.ageOrDob) document.getElementById("ageOrDob").value = p.ageOrDob;
+      if (p.doctorName) document.getElementById("doctorName").value = p.doctorName;
+      if (p.allergies) document.getElementById("allergies").value = p.allergies;
+      if (p.historyNotes) document.getElementById("historyNotes").value = p.historyNotes;
     }
 
     function renderMeds() {
-      medTableBody.innerHTML = "";
-      if (meds.length === 0) {
-        medTableBody.innerHTML = '<tr><td colspan="6" style="color:#64748b;">No medications added yet.</td></tr>';
-        return;
-      }
-      meds.forEach((m, i) => {
-        const tr = document.createElement("tr");
-        tr.innerHTML = `
-          <td><strong>${m.name}</strong></td>
-          <td>${m.dose || "-"}</td>
-          <td>${m.freq || "-"}</td>
-          <td>${m.type || "Prescription"}</td>
-          <td>${m.start || "-"}</td>
-          <td class="no-print"><button class="danger" onclick="removeMed(${i})">Remove</button></td>
-        `;
-        medTableBody.appendChild(tr);
-      });
+      const tbody = document.getElementById("medTableBody");
+      tbody.innerHTML = meds.length
+        ? meds.map((m, i) => `<tr><td><strong>${m.name}</strong></td><td>${m.dose || "-"}</td><td>${m.freq || "-"}</td><td>${m.type || "Prescription"}</td><td>${m.start || "-"}</td><td class="no-print"><button class="danger" onclick="removeItem('meds',${i})">Remove</button></td></tr>`).join("")
+        : '<tr><td colspan="6" style="color:#64748b;">No medications added yet.</td></tr>';
+    }
+    function renderLabs() {
+      const tbody = document.getElementById("labTableBody");
+      tbody.innerHTML = labs.length
+        ? labs.map((l, i) => {
+            const cls = l.flag === "High" ? "badge-high" : l.flag === "Low" ? "badge-low" : "";
+            return `<tr><td><strong>${l.test}</strong></td><td>${l.value}</td><td>${l.unit || "-"}</td><td class="${cls}">${l.flag || "-"}</td><td>${l.date || "-"}</td><td class="no-print"><button class="danger" onclick="removeItem('labs',${i})">Remove</button></td></tr>`;
+          }).join("")
+        : '<tr><td colspan="6" style="color:#64748b;">No lab results added yet.</td></tr>';
+    }
+    function renderEvents() {
+      const tbody = document.getElementById("eventTableBody");
+      tbody.innerHTML = events.length
+        ? events.map((ev, i) => `<tr><td>${ev.type}</td><td><strong>${ev.name}</strong></td><td>${ev.date || "-"}</td><td>${ev.severity}</td><td>${ev.notes || "-"}</td><td class="no-print"><button class="danger" onclick="removeItem('events',${i})">Remove</button></td></tr>`).join("")
+        : '<tr><td colspan="6" style="color:#64748b;">No symptoms or new diseases logged yet.</td></tr>';
     }
 
-    window.removeMed = (index) => {
-      meds.splice(index, 1);
-      localStorage.setItem(MEDS_KEY, JSON.stringify(meds));
-      renderMeds();
+    window.removeItem = (listName, i) => {
+      if (listName === "meds") { meds.splice(i, 1); localStorage.setItem(KEYS.meds, JSON.stringify(meds)); renderMeds(); }
+      if (listName === "labs") { labs.splice(i, 1); localStorage.setItem(KEYS.labs, JSON.stringify(labs)); renderLabs(); }
+      if (listName === "events") { events.splice(i, 1); localStorage.setItem(KEYS.events, JSON.stringify(events)); renderEvents(); }
     };
 
-    // Letter-by-letter brand autocomplete
+    // Autocomplete
+    const medNameInput = document.getElementById("medName");
+    const suggestionsBox = document.getElementById("brandSuggestions");
     medNameInput.addEventListener("input", () => {
       const q = medNameInput.value.trim().toLowerCase();
-      if (!q) {
-        suggestionsBox.style.display = "none";
-        return;
-      }
-      const matches = MEDICINE_BRANDS.filter((m) => m.brand.toLowerCase().startsWith(q));
-      if (!matches.length) {
-        suggestionsBox.style.display = "none";
-        return;
-      }
-      suggestionsBox.innerHTML = matches
-        .map(
-          (m) => `
-            <div class="suggestion-item" data-brand="${m.brand}" data-type="${m.type}">
-              <strong>${m.brand}</strong> <small>(${m.salt})</small>
-            </div>
-          `
-        )
-        .join("");
+      const matches = q ? MEDICINE_BRANDS.filter((m) => m.brand.toLowerCase().startsWith(q)) : [];
+      if (!matches.length) { suggestionsBox.style.display = "none"; return; }
+      suggestionsBox.innerHTML = matches.map((m) => `<div class="suggestion-item" data-brand="${m.brand}" data-type="${m.type}"><strong>${m.brand}</strong> <small>(${m.salt})</small></div>`).join("");
       suggestionsBox.style.display = "block";
     });
-
     suggestionsBox.addEventListener("click", (e) => {
       const item = e.target.closest(".suggestion-item");
       if (!item) return;
@@ -454,96 +462,91 @@
       document.getElementById("medType").value = item.dataset.type;
       suggestionsBox.style.display = "none";
     });
-
     document.addEventListener("click", (e) => {
-      if (!e.target.closest("#medName") && !e.target.closest("#brandSuggestions")) {
-        suggestionsBox.style.display = "none";
-      }
+      if (!e.target.closest("#medName") && !e.target.closest("#brandSuggestions")) suggestionsBox.style.display = "none";
     });
 
+    // Add buttons
     document.getElementById("addMedBtn").addEventListener("click", () => {
       const name = medNameInput.value.trim();
-      if (!name) return alert("Please enter a medicine or supplement name.");
-      meds.push({
-        name,
-        dose: document.getElementById("medDose").value.trim(),
-        freq: document.getElementById("medFreq").value.trim(),
-        type: document.getElementById("medType").value,
-        start: document.getElementById("medStart").value,
-      });
-      localStorage.setItem(MEDS_KEY, JSON.stringify(meds));
-      medNameInput.value = "";
-      document.getElementById("medDose").value = "";
-      document.getElementById("medFreq").value = "";
-      document.getElementById("medStart").value = "";
-      suggestionsBox.style.display = "none";
+      if (!name) return alert("Please enter a medicine name.");
+      meds.push({ name, dose: document.getElementById("medDose").value.trim(), freq: document.getElementById("medFreq").value.trim(), type: document.getElementById("medType").value, start: document.getElementById("medStart").value });
+      localStorage.setItem(KEYS.meds, JSON.stringify(meds));
+      medNameInput.value = ""; document.getElementById("medDose").value = ""; document.getElementById("medFreq").value = ""; document.getElementById("medStart").value = "";
       renderMeds();
     });
+    document.getElementById("addLabBtn").addEventListener("click", () => {
+      const test = document.getElementById("labTest").value.trim();
+      const value = document.getElementById("labValue").value.trim();
+      if (!test || !value) return alert("Please enter test name and value.");
+      labs.push({ test, value, unit: document.getElementById("labUnit").value.trim(), flag: document.getElementById("labFlag").value, date: document.getElementById("labDate").value });
+      localStorage.setItem(KEYS.labs, JSON.stringify(labs));
+      document.getElementById("labTest").value = ""; document.getElementById("labValue").value = ""; document.getElementById("labUnit").value = ""; document.getElementById("labDate").value = "";
+      renderLabs();
+    });
+    document.getElementById("addEventBtn").addEventListener("click", () => {
+      const name = document.getElementById("eventName").value.trim();
+      if (!name) return alert("Please enter a symptom or disease name.");
+      events.push({ type: document.getElementById("eventType").value, name, date: document.getElementById("eventDate").value, severity: document.getElementById("eventSeverity").value, notes: document.getElementById("eventNotes").value.trim() });
+      localStorage.setItem(KEYS.events, JSON.stringify(events));
+      document.getElementById("eventName").value = ""; document.getElementById("eventDate").value = ""; document.getElementById("eventNotes").value = "";
+      renderEvents();
+    });
 
-    document.getElementById("manualBtn").addEventListener("click", showApp);
-    switchModeBtn.addEventListener("click", showEntry);
-
-    document.getElementById("extractBtn").addEventListener("click", async () => {
+    // Uploads
+    document.getElementById("extractRxBtn").addEventListener("click", async () => {
       const file = document.getElementById("rxFile").files[0];
-      if (!file) return alert("Please select a prescription image or PDF.");
+      if (!file) return alert("Please select a prescription file.");
       const status = document.getElementById("rxStatus");
-      status.textContent = "Reading prescription and extracting details...";
-
+      status.textContent = "Reading prescription...";
       try {
-        const base64Data = await new Promise((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(reader.result.split(",")[1]);
-          reader.onerror = reject;
-          reader.readAsDataURL(file);
-        });
-
-        const res = await fetch("/api/extract-prescription", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ base64Data, mimeType: file.type }),
-        });
+        const res = await fetch("/api/extract-prescription", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ base64Data: await fileToBase64(file), mimeType: file.type }) });
         const data = await res.json();
-        if (!res.ok) {
-          status.textContent = data.error || "Could not extract prescription.";
-          return;
-        }
-
+        if (!res.ok) { status.textContent = data.error || "Extraction failed."; return; }
         const ex = data.extracted || {};
         if (ex.patientName) document.getElementById("patientName").value = ex.patientName;
         if (ex.ageOrDob) document.getElementById("ageOrDob").value = ex.ageOrDob;
         if (ex.doctorName) document.getElementById("doctorName").value = ex.doctorName;
         if (ex.allergies) document.getElementById("allergies").value = ex.allergies;
         if (ex.diagnosisOrNotes) {
-          const notesEl = document.getElementById("historyNotes");
-          notesEl.value = notesEl.value ? `${notesEl.value}\n${ex.diagnosisOrNotes}` : ex.diagnosisOrNotes;
+          const el = document.getElementById("historyNotes");
+          el.value = el.value ? `${el.value}\n${ex.diagnosisOrNotes}` : ex.diagnosisOrNotes;
         }
-
-        if (Array.isArray(ex.medications) && ex.medications.length) {
-          const validMeds = ex.medications
-            .filter((m) => m && m.name)
-            .map((m) => ({
-              name: m.name,
-              dose: m.dose || "",
-              freq: m.freq || "",
-              type: m.type || "Prescription",
-              start: m.start || "",
-            }));
-          meds = [...meds, ...validMeds];
-          localStorage.setItem(MEDS_KEY, JSON.stringify(meds));
+        if (Array.isArray(ex.medications)) {
+          meds = [...meds, ...ex.medications.filter((m) => m && m.name)];
+          localStorage.setItem(KEYS.meds, JSON.stringify(meds));
           renderMeds();
         }
-
-        saveProfile();
-        status.textContent = "";
-        showApp();
-      } catch (err) {
-        status.textContent = "Failed to read file. Please try again or enter manually.";
-      }
+        saveProfile(); status.textContent = ""; showApp();
+      } catch { status.textContent = "Failed to read file."; }
     });
 
-    ["patientName", "ageOrDob", "doctorName", "allergies", "historyNotes"].forEach((id) => {
-      document.getElementById(id).addEventListener("change", saveProfile);
+    document.getElementById("extractLabBtn").addEventListener("click", async () => {
+      const file = document.getElementById("labFile").files[0];
+      if (!file) return alert("Please select a lab report file.");
+      const status = document.getElementById("labStatus");
+      status.textContent = "Reading lab report...";
+      try {
+        const res = await fetch("/api/extract-lab", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ base64Data: await fileToBase64(file), mimeType: file.type }) });
+        const data = await res.json();
+        if (!res.ok) { status.textContent = data.error || "Could not extract lab report."; return; }
+        const ex = data.extracted || {};
+        const rDate = ex.reportDate || "";
+        if (Array.isArray(ex.results) && ex.results.length) {
+          const newLabs = ex.results.filter((r) => r && r.test).map((r) => ({ test: r.test, value: r.value || "", unit: r.unit || "", flag: r.flag || "", date: rDate }));
+          labs = [...labs, ...newLabs];
+          localStorage.setItem(KEYS.labs, JSON.stringify(labs));
+          renderLabs();
+          status.textContent = `Added ${newLabs.length} lab result(s). Please verify values.`;
+        } else {
+          status.textContent = "No readable lab rows found. Please add manually.";
+        }
+      } catch { status.textContent = "Failed to read lab report."; }
     });
+
+    document.getElementById("manualBtn").addEventListener("click", showApp);
+    switchModeBtn.addEventListener("click", showEntry);
+    ["patientName", "ageOrDob", "doctorName", "allergies", "historyNotes"].forEach((id) => document.getElementById(id).addEventListener("change", saveProfile));
 
     document.getElementById("analyzeBtn").addEventListener("click", async () => {
       saveProfile();
@@ -554,44 +557,28 @@
         allergies: document.getElementById("allergies").value.trim(),
       };
       const newItem = document.getElementById("newItem").value.trim();
-      const symptom = document.getElementById("symptom").value.trim();
-      const labs = document.getElementById("labs").value.trim();
       const historyNotes = document.getElementById("historyNotes").value.trim();
+      if (!meds.length && !events.length && !newItem) return alert("Please add at least one medication, symptom/disease event, or new medicine.");
 
-      if (meds.length === 0 && !newItem && !symptom) {
-        return alert("Please add at least one medication, new prescription, or symptom.");
-      }
-
-      resultBox.textContent = "Analyzing medications, interactions & possible side-effect causes...";
+      resultBox.textContent = "Running chronic-care & GP safety check...";
       try {
-        const res = await fetch("/api/analyze", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ patient, meds, newItem, symptom, labs, historyNotes }),
-        });
+        const res = await fetch("/api/analyze", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ patient, meds, events, labs, newItem, historyNotes }) });
         const data = await res.json();
         resultBox.textContent = data.result || data.error || "Unable to generate report.";
-      } catch (err) {
-        resultBox.textContent = "Network error. Please try again.";
-      }
+      } catch { resultBox.textContent = "Network error. Please try again."; }
     });
 
     document.getElementById("printBtn").addEventListener("click", () => window.print());
-
     document.getElementById("clearBtn").addEventListener("click", () => {
-      if (!confirm("Clear all saved medications and profile data in this browser?")) return;
-      meds = [];
-      localStorage.removeItem(MEDS_KEY);
-      localStorage.removeItem(PROFILE_KEY);
-      ["patientName", "ageOrDob", "doctorName", "allergies", "newItem", "symptom", "labs", "historyNotes"].forEach(
-        (id) => (document.getElementById(id).value = "")
-      );
-      renderMeds();
-      resultBox.textContent = 'Add your medications or symptoms above and click "Run Safety Check".';
+      if (!confirm("Clear all saved data in this browser?")) return;
+      meds = []; labs = []; events = [];
+      Object.values(KEYS).forEach((k) => localStorage.removeItem(k));
+      ["patientName", "ageOrDob", "doctorName", "allergies", "newItem", "historyNotes"].forEach((id) => (document.getElementById(id).value = ""));
+      renderMeds(); renderLabs(); renderEvents();
+      resultBox.textContent = 'Add your medications, lab results, or new symptoms above and click "Run Safety Check".';
     });
 
-    loadProfile();
-    renderMeds();
+    loadProfile(); renderMeds(); renderLabs(); renderEvents();
   </script>
 </body>
 </html>
