@@ -34,7 +34,27 @@ const supabaseAdmin = supabaseServiceKey
 
 app.use(express.json({ limit: "12mb" }));
 
-// Public read-only Doctor Share Link route (before Basic Auth so GPs don't need demo login)
+function safeParseJsonObject(text) {
+  const cleaned = String(text || "")
+    .trim()
+    .replace(/^```json\s*/i, "")
+    .replace(/^```\s*/i, "")
+    .replace(/```$/i, "")
+    .trim();
+
+  try {
+    return JSON.parse(cleaned);
+  } catch {
+    const start = cleaned.indexOf("{");
+    const end = cleaned.lastIndexOf("}");
+    if (start !== -1 && end !== -1 && end > start) {
+      return JSON.parse(cleaned.slice(start, end + 1));
+    }
+    throw new Error("Model did not return valid JSON.");
+  }
+}
+
+// Public read-only Doctor Share Link route
 app.get("/doctor/:token", async (req, res) => {
   const { token } = req.params;
   const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -171,7 +191,6 @@ app.get("/doctor/:token", async (req, res) => {
   }
 });
 
-// Optional site-wide Basic Auth while testing
 if (sitePassword) {
   app.use((req, res, next) => {
     const authHeader = req.headers.authorization || "";
@@ -191,7 +210,6 @@ if (sitePassword) {
 
 app.use(express.static(path.join(__dirname, "public")));
 
-// Expose ONLY public Supabase config to the browser
 app.get("/api/config", (req, res) => {
   res.json({
     supabaseUrl,
@@ -200,7 +218,7 @@ app.get("/api/config", (req, res) => {
   });
 });
 
-// 1. Extract Prescription
+// 1. Extract Prescription (normalized output)
 app.post("/api/extract-prescription", async (req, res) => {
   try {
     const { base64Data, mimeType } = req.body || {};
@@ -230,13 +248,32 @@ If a field is unreadable or missing, use an empty string "".
       contents: [{ inlineData: { data: base64Data, mimeType } }, prompt],
     });
 
-    const raw = (response.text || "")
-      .trim()
-      .replace(/^```json\s*/i, "")
-      .replace(/```$/i, "")
-      .trim();
-    const parsed = JSON.parse(raw);
-    res.json({ extracted: parsed });
+    const parsed = safeParseJsonObject(response.text);
+    const rawMeds = Array.isArray(parsed.medications)
+      ? parsed.medications
+      : Array.isArray(parsed.medicines)
+      ? parsed.medicines
+      : [];
+
+    const normalized = {
+      patientName: String(parsed.patientName || parsed.patient_name || "").trim(),
+      ageOrDob: String(parsed.ageOrDob || parsed.age || "").trim(),
+      doctorName: String(parsed.doctorName || parsed.doctor_name || "").trim(),
+      prescriptionDate: String(parsed.prescriptionDate || parsed.date || "").trim(),
+      allergies: String(parsed.allergies || "").trim(),
+      diagnosisOrNotes: String(parsed.diagnosisOrNotes || parsed.notes || "").trim(),
+      medications: rawMeds
+        .map((m) => ({
+          name: String(m?.name || m?.medicine || m?.drug || "").trim(),
+          dose: String(m?.dose || m?.dosage || "").trim(),
+          freq: String(m?.freq || m?.frequency || "").trim(),
+          type: String(m?.type || "Prescription").trim(),
+          start: String(m?.start || m?.start_date || "").trim(),
+        }))
+        .filter((m) => m.name),
+    };
+
+    res.json({ extracted: normalized });
   } catch (err) {
     console.error("Prescription extract error:", err);
     res.status(500).json({ error: "Could not read prescription clearly. Try a sharper image or enter manually." });
@@ -269,13 +306,23 @@ For "flag", use "High", "Low", "Normal", or "" if not shown on the report.
       contents: [{ inlineData: { data: base64Data, mimeType } }, prompt],
     });
 
-    const raw = (response.text || "")
-      .trim()
-      .replace(/^```json\s*/i, "")
-      .replace(/```$/i, "")
-      .trim();
-    const parsed = JSON.parse(raw);
-    res.json({ extracted: parsed });
+    const parsed = safeParseJsonObject(response.text);
+    const rawResults = Array.isArray(parsed.results) ? parsed.results : [];
+
+    const normalized = {
+      reportDate: String(parsed.reportDate || parsed.date || "").trim(),
+      labName: String(parsed.labName || "").trim(),
+      results: rawResults
+        .map((r) => ({
+          test: String(r?.test || r?.name || "").trim(),
+          value: String(r?.value ?? "").trim(),
+          unit: String(r?.unit || "").trim(),
+          flag: String(r?.flag || "").trim(),
+        }))
+        .filter((r) => r.test),
+    };
+
+    res.json({ extracted: normalized });
   } catch (err) {
     console.error("Lab extract error:", err);
     res.status(500).json({ error: "Could not read lab report clearly. Try a sharper image or enter manually." });

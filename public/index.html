@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MedSafe — Chronic Care & GP Safety Record</title>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="[https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2](https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2)"></script>
   <style>
     :root {
       --bg: #f4f7fb;
@@ -161,6 +161,7 @@
       margin-top: 12px;
     }
     .status { margin-top: 8px; font-size: 0.86rem; color: var(--primary-dark); }
+    .error-text { color: var(--danger); font-weight: 600; }
     .share-url {
       word-break: break-all;
       background: #f8fafc;
@@ -235,7 +236,7 @@
           <h3>Upload Prescription</h3>
           <p style="font-size:0.88rem;color:var(--muted);">Auto-fill patient profile and chronic medicines into your account.</p>
           <input id="rxFile" type="file" accept="image/*,application/pdf" />
-          <div class="actions"><button id="extractRxBtn">Read Prescription</button></div>
+          <div class="actions"><button id="extractRxBtn">Read & Fill Details</button></div>
           <div id="rxStatus" class="status"></div>
         </div>
         <div class="card">
@@ -673,13 +674,15 @@
       await loadUserData();
     });
 
-    // Prescription Upload -> Save to Supabase (with date sanitization & error display)
+    // Prescription Upload -> Fill inputs + Save to Supabase with clear diagnostics
     document.getElementById("extractRxBtn").addEventListener("click", async () => {
       const file = document.getElementById("rxFile").files[0];
       if (!file) return alert("Please select a prescription file.");
       const status = document.getElementById("rxStatus");
+      status.classList.remove("error-text");
 
       if (!currentUser) {
+        status.classList.add("error-text");
         status.textContent = "Session not ready. Please log in again.";
         return;
       }
@@ -696,6 +699,7 @@
         });
         const data = await res.json();
         if (!res.ok) {
+          status.classList.add("error-text");
           status.textContent = data.error || "Extraction failed.";
           return;
         }
@@ -712,46 +716,55 @@
 
         const { error: profErr } = await saveProfile();
         if (profErr) {
+          status.classList.add("error-text");
           status.textContent = `Profile save error: ${profErr.message}`;
+          showApp();
           return;
         }
 
+        let insertedCount = 0;
         if (Array.isArray(ex.medications) && ex.medications.length) {
-          const rows = ex.medications
-            .filter((m) => m && m.name)
-            .map((m) => ({
-              user_id: currentUser.id,
-              name: String(m.name).trim(),
-              dose: String(m.dose || "").trim(),
-              freq: String(m.freq || "").trim(),
-              type: String(m.type || "Prescription").trim(),
-              start_date: normalizeDate(m.start),
-            }));
-          if (rows.length) {
-            const { error: medErr } = await sb.from("medications").insert(rows);
-            if (medErr) {
-              status.textContent = `Medicine save error: ${medErr.message}`;
-              return;
-            }
+          const rows = ex.medications.map((m) => ({
+            user_id: currentUser.id,
+            name: String(m.name).trim(),
+            dose: String(m.dose || "").trim(),
+            freq: String(m.freq || "").trim(),
+            type: String(m.type || "Prescription").trim(),
+            start_date: normalizeDate(m.start),
+          }));
+          const { data: inserted, error: medErr } = await sb.from("medications").insert(rows).select();
+          if (medErr) {
+            status.classList.add("error-text");
+            status.textContent = `Medicine save error: ${medErr.message}`;
+            showApp();
+            return;
           }
+          insertedCount = (inserted || []).length;
         }
 
         await loadUserData();
-        status.textContent = "";
         showApp();
+        document.getElementById("profileStatus").textContent =
+          insertedCount > 0
+            ? `Prescription read & saved (${insertedCount} medicine(s)). Please verify details.`
+            : "Prescription read & profile updated (no medicine rows detected; add manually if needed).";
+        status.textContent = "";
       } catch (err) {
         console.error("Rx upload error:", err);
+        status.classList.add("error-text");
         status.textContent = `Failed to read/save file: ${err.message || "Unknown error"}`;
       }
     });
 
-    // Lab Upload -> Save to Supabase (with date sanitization & error display)
+    // Lab Upload -> Save to Supabase
     document.getElementById("extractLabBtn").addEventListener("click", async () => {
       const file = document.getElementById("labFile").files[0];
       if (!file) return alert("Please select a lab report file.");
       const status = document.getElementById("labStatus");
+      status.classList.remove("error-text");
 
       if (!currentUser) {
+        status.classList.add("error-text");
         status.textContent = "Session not ready. Please log in again.";
         return;
       }
@@ -768,6 +781,7 @@
         });
         const data = await res.json();
         if (!res.ok) {
+          status.classList.add("error-text");
           status.textContent = data.error || "Could not extract lab report.";
           return;
         }
@@ -775,22 +789,19 @@
         const ex = data.extracted || {};
         const rDate = normalizeDate(ex.reportDate);
         if (Array.isArray(ex.results) && ex.results.length) {
-          const rows = ex.results
-            .filter((r) => r && r.test)
-            .map((r) => ({
-              user_id: currentUser.id,
-              test: String(r.test).trim(),
-              value: String(r.value || "").trim(),
-              unit: String(r.unit || "").trim(),
-              flag: String(r.flag || "").trim(),
-              report_date: rDate,
-            }));
-          if (rows.length) {
-            const { error: labErr } = await sb.from("lab_results").insert(rows);
-            if (labErr) {
-              status.textContent = `Lab save error: ${labErr.message}`;
-              return;
-            }
+          const rows = ex.results.map((r) => ({
+            user_id: currentUser.id,
+            test: String(r.test).trim(),
+            value: String(r.value || "").trim(),
+            unit: String(r.unit || "").trim(),
+            flag: String(r.flag || "").trim(),
+            report_date: rDate,
+          }));
+          const { error: labErr } = await sb.from("lab_results").insert(rows);
+          if (labErr) {
+            status.classList.add("error-text");
+            status.textContent = `Lab save error: ${labErr.message}`;
+            return;
           }
           await loadUserData();
           status.textContent = `Saved ${rows.length} lab result(s). Please verify values.`;
@@ -799,6 +810,7 @@
         }
       } catch (err) {
         console.error("Lab upload error:", err);
+        status.classList.add("error-text");
         status.textContent = `Failed to read/save lab report: ${err.message || "Unknown error"}`;
       }
     });
