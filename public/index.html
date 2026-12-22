@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MedSafe — Chronic Care & GP Safety Record</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
       --bg: #f4f7fb;
@@ -169,11 +170,11 @@
       font-size: 0.92rem;
       min-height: 60px;
     }
+    .header-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
     @media print {
       header { background: #fff; color: #000; border-bottom: 2px solid #000; }
-      button, .no-print { display: none !important; }
+      button, .no-print, #authScreen, #entryScreen { display: none !important; }
       .card { box-shadow: none; border: 1px solid #ccc; }
-      #entryScreen { display: none !important; }
       #appScreen { display: grid !important; }
     }
   </style>
@@ -182,36 +183,63 @@
   <header>
     <div>
       <h1>MedSafe — Chronic Care & GP Safety Record</h1>
-      <p>Help any GP doctor see your chronic meds, lab trends & symptom timeline before prescribing</p>
+      <p>Private cloud health record for chronic medications, lab trends & symptom timeline</p>
     </div>
-    <button id="switchModeBtn" class="secondary no-print" style="display:none;">Upload / Switch Mode</button>
+    <div class="header-actions no-print">
+      <span id="userEmailBadge" style="font-size:0.85rem;opacity:0.9;"></span>
+      <button id="switchModeBtn" class="secondary" style="display:none;">Upload / Switch Mode</button>
+      <button id="logoutBtn" class="secondary" style="display:none;">Log Out</button>
+    </div>
   </header>
 
-  <!-- Entry Screen -->
-  <div id="entryScreen" class="container">
+  <!-- 1. Auth Screen -->
+  <div id="authScreen" class="container" style="max-width:460px;">
+    <div class="card">
+      <h2>Sign In or Create Account</h2>
+      <p style="font-size:0.88rem;color:var(--muted);margin-top:0;">
+        Your medications, lab reports, and symptom timeline are saved privately under your account.
+      </p>
+      <div style="margin-bottom:10px;">
+        <label for="authEmail">Email</label>
+        <input id="authEmail" type="email" placeholder="you@example.com" />
+      </div>
+      <div style="margin-bottom:12px;">
+        <label for="authPassword">Password</label>
+        <input id="authPassword" type="password" placeholder="At least 6 characters" />
+      </div>
+      <div class="actions">
+        <button id="loginBtn">Log In</button>
+        <button id="signupBtn" class="secondary">Create Account</button>
+      </div>
+      <div id="authStatus" class="status"></div>
+    </div>
+  </div>
+
+  <!-- 2. Entry Screen -->
+  <div id="entryScreen" class="container" style="display:none;">
     <div class="notice">
-      <strong>Important:</strong> Phase 1 stores data locally in this browser. Always verify extracted details and consult a qualified doctor or pharmacist before changing any medicine.
+      <strong>Important:</strong> Always verify extracted prescription/lab details and consult a qualified doctor or pharmacist before changing any medicine.
     </div>
     <div class="card">
       <h2>How would you like to start?</h2>
       <div class="entry-grid">
         <div class="card">
           <h3>Upload Prescription</h3>
-          <p style="font-size:0.88rem;color:var(--muted);">Auto-fill patient profile and chronic medicines from a photo or PDF.</p>
+          <p style="font-size:0.88rem;color:var(--muted);">Auto-fill patient profile and chronic medicines into your account.</p>
           <input id="rxFile" type="file" accept="image/*,application/pdf" />
           <div class="actions"><button id="extractRxBtn">Read Prescription</button></div>
           <div id="rxStatus" class="status"></div>
         </div>
         <div class="card">
-          <h3>Add Details Manually</h3>
-          <p style="font-size:0.88rem;color:var(--muted);">Open your health record directly and add medicines, lab reports, or new symptoms.</p>
+          <h3>Open My Health Record</h3>
+          <p style="font-size:0.88rem;color:var(--muted);">View your saved medicines, lab reports, and symptoms or add new ones manually.</p>
           <div class="actions"><button id="manualBtn" class="secondary">Open Health Record</button></div>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- Main Health Record Screen -->
+  <!-- 3. Main Health Record Screen -->
   <main id="appScreen" class="container" style="display:none;">
     <section class="card">
       <h2>Patient Profile</h2>
@@ -221,6 +249,7 @@
         <div><label for="doctorName">Primary Specialist</label><input id="doctorName" placeholder="e.g., Dr. Menon (Cardiology)" /></div>
         <div><label for="allergies">Known Allergies</label><input id="allergies" placeholder="e.g., Penicillin, Sulfa" /></div>
       </div>
+      <div id="profileStatus" class="status no-print"></div>
     </section>
 
     <section class="card">
@@ -291,7 +320,7 @@
     </section>
 
     <section class="card">
-      <h2>3. New Disease / Symptom Timeline (Helps GPs Spot Medicine Causes)</h2>
+      <h2>3. New Disease / Symptom Timeline</h2>
       <div class="grid no-print">
         <div>
           <label for="eventType">Category</label>
@@ -301,7 +330,7 @@
             <option value="Unusual Change">Unusual Body Change</option>
           </select>
         </div>
-        <div><label for="eventName">Symptom / Disease Name</label><input id="eventName" placeholder="e.g., Dry cough, leg swelling, dizziness" /></div>
+        <div><label for="eventName">Symptom / Disease Name</label><input id="eventName" placeholder="e.g., Dry cough, leg swelling" /></div>
         <div><label for="eventDate">When did it start?</label><input id="eventDate" type="date" /></div>
         <div>
           <label for="eventSeverity">Severity</label>
@@ -313,8 +342,8 @@
         </div>
       </div>
       <div class="no-print" style="margin-bottom:10px;">
-        <label for="eventNotes">Notes (e.g., started after new BP tablet?)</label>
-        <input id="eventNotes" placeholder="e.g., Worse at night, started 10 days after increasing dose" />
+        <label for="eventNotes">Notes</label>
+        <input id="eventNotes" placeholder="e.g., Started 10 days after increasing dose" />
       </div>
       <div class="no-print"><button id="addEventBtn" class="secondary">+ Add to Timeline</button></div>
       <table>
@@ -340,7 +369,6 @@
       <div class="actions no-print">
         <button id="analyzeBtn">Run Safety Check</button>
         <button id="printBtn" class="secondary">Print / Save GP Summary PDF</button>
-        <button id="clearBtn" class="secondary">Clear All Data</button>
       </div>
     </section>
 
@@ -351,13 +379,6 @@
   </main>
 
   <script>
-    const KEYS = {
-      meds: "medsafe_meds_v2",
-      labs: "medsafe_labs_v2",
-      events: "medsafe_events_v2",
-      profile: "medsafe_profile_v2",
-    };
-
     const MEDICINE_BRANDS = [
       { brand: "Augmentin 625 Duo", salt: "Amoxicillin + Clavulanate", type: "Prescription" },
       { brand: "Azithral 500", salt: "Azithromycin", type: "Prescription" },
@@ -371,25 +392,43 @@
       { brand: "Telma 40", salt: "Telmisartan", type: "Prescription" },
     ];
 
-    let meds = JSON.parse(localStorage.getItem(KEYS.meds) || "[]");
-    let labs = JSON.parse(localStorage.getItem(KEYS.labs) || "[]");
-    let events = JSON.parse(localStorage.getItem(KEYS.events) || "[]");
+    let sb = null;
+    let currentUser = null;
+    let meds = [];
+    let labs = [];
+    let events = [];
 
+    const authScreen = document.getElementById("authScreen");
     const entryScreen = document.getElementById("entryScreen");
     const appScreen = document.getElementById("appScreen");
     const switchModeBtn = document.getElementById("switchModeBtn");
+    const logoutBtn = document.getElementById("logoutBtn");
+    const userEmailBadge = document.getElementById("userEmailBadge");
     const resultBox = document.getElementById("result");
 
+    function showAuth() {
+      authScreen.style.display = "grid";
+      entryScreen.style.display = "none";
+      appScreen.style.display = "none";
+      switchModeBtn.style.display = "none";
+      logoutBtn.style.display = "none";
+      userEmailBadge.textContent = "";
+    }
+    function showEntry() {
+      authScreen.style.display = "none";
+      entryScreen.style.display = "grid";
+      appScreen.style.display = "none";
+      switchModeBtn.style.display = "none";
+      logoutBtn.style.display = "inline-block";
+    }
     function showApp() {
+      authScreen.style.display = "none";
       entryScreen.style.display = "none";
       appScreen.style.display = "grid";
       switchModeBtn.style.display = "inline-block";
+      logoutBtn.style.display = "inline-block";
     }
-    function showEntry() {
-      appScreen.style.display = "none";
-      entryScreen.style.display = "grid";
-      switchModeBtn.style.display = "none";
-    }
+
     function fileToBase64(file) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
@@ -399,50 +438,70 @@
       });
     }
 
-    function saveProfile() {
-      localStorage.setItem(KEYS.profile, JSON.stringify({
-        patientName: document.getElementById("patientName").value.trim(),
-        ageOrDob: document.getElementById("ageOrDob").value.trim(),
-        doctorName: document.getElementById("doctorName").value.trim(),
-        allergies: document.getElementById("allergies").value.trim(),
-        historyNotes: document.getElementById("historyNotes").value.trim(),
-      }));
+    async function loadUserData() {
+      if (!currentUser) return;
+      const [pRes, mRes, lRes, eRes] = await Promise.all([
+        sb.from("profiles").select("*").eq("id", currentUser.id).maybeSingle(),
+        sb.from("medications").select("*").order("created_at", { ascending: false }),
+        sb.from("lab_results").select("*").order("created_at", { ascending: false }),
+        sb.from("health_events").select("*").order("created_at", { ascending: false }),
+      ]);
+
+      const p = pRes.data || {};
+      document.getElementById("patientName").value = p.patient_name || "";
+      document.getElementById("ageOrDob").value = p.age_or_dob || "";
+      document.getElementById("doctorName").value = p.doctor_name || "";
+      document.getElementById("allergies").value = p.allergies || "";
+      document.getElementById("historyNotes").value = p.history_notes || "";
+
+      meds = mRes.data || [];
+      labs = lRes.data || [];
+      events = eRes.data || [];
+      renderMeds();
+      renderLabs();
+      renderEvents();
     }
-    function loadProfile() {
-      const p = JSON.parse(localStorage.getItem(KEYS.profile) || "{}");
-      if (p.patientName) document.getElementById("patientName").value = p.patientName;
-      if (p.ageOrDob) document.getElementById("ageOrDob").value = p.ageOrDob;
-      if (p.doctorName) document.getElementById("doctorName").value = p.doctorName;
-      if (p.allergies) document.getElementById("allergies").value = p.allergies;
-      if (p.historyNotes) document.getElementById("historyNotes").value = p.historyNotes;
+
+    async function saveProfile() {
+      if (!currentUser) return;
+      const payload = {
+        id: currentUser.id,
+        patient_name: document.getElementById("patientName").value.trim(),
+        age_or_dob: document.getElementById("ageOrDob").value.trim(),
+        doctor_name: document.getElementById("doctorName").value.trim(),
+        allergies: document.getElementById("allergies").value.trim(),
+        history_notes: document.getElementById("historyNotes").value.trim(),
+        updated_at: new Date().toISOString(),
+      };
+      const { error } = await sb.from("profiles").upsert(payload);
+      document.getElementById("profileStatus").textContent = error ? "Could not save profile." : "Saved to your account.";
     }
 
     function renderMeds() {
       const tbody = document.getElementById("medTableBody");
       tbody.innerHTML = meds.length
-        ? meds.map((m, i) => `<tr><td><strong>${m.name}</strong></td><td>${m.dose || "-"}</td><td>${m.freq || "-"}</td><td>${m.type || "Prescription"}</td><td>${m.start || "-"}</td><td class="no-print"><button class="danger" onclick="removeItem('meds',${i})">Remove</button></td></tr>`).join("")
-        : '<tr><td colspan="6" style="color:#64748b;">No medications added yet.</td></tr>';
+        ? meds.map((m) => `<tr><td><strong>${m.name}</strong></td><td>${m.dose || "-"}</td><td>${m.freq || "-"}</td><td>${m.type || "Prescription"}</td><td>${m.start_date || "-"}</td><td class="no-print"><button class="danger" onclick="deleteRow('medications','${m.id}')">Remove</button></td></tr>`).join("")
+        : '<tr><td colspan="6" style="color:#64748b;">No medications saved yet.</td></tr>';
     }
     function renderLabs() {
       const tbody = document.getElementById("labTableBody");
       tbody.innerHTML = labs.length
-        ? labs.map((l, i) => {
+        ? labs.map((l) => {
             const cls = l.flag === "High" ? "badge-high" : l.flag === "Low" ? "badge-low" : "";
-            return `<tr><td><strong>${l.test}</strong></td><td>${l.value}</td><td>${l.unit || "-"}</td><td class="${cls}">${l.flag || "-"}</td><td>${l.date || "-"}</td><td class="no-print"><button class="danger" onclick="removeItem('labs',${i})">Remove</button></td></tr>`;
+            return `<tr><td><strong>${l.test}</strong></td><td>${l.value}</td><td>${l.unit || "-"}</td><td class="${cls}">${l.flag || "-"}</td><td>${l.report_date || "-"}</td><td class="no-print"><button class="danger" onclick="deleteRow('lab_results','${l.id}')">Remove</button></td></tr>`;
           }).join("")
-        : '<tr><td colspan="6" style="color:#64748b;">No lab results added yet.</td></tr>';
+        : '<tr><td colspan="6" style="color:#64748b;">No lab results saved yet.</td></tr>';
     }
     function renderEvents() {
       const tbody = document.getElementById("eventTableBody");
       tbody.innerHTML = events.length
-        ? events.map((ev, i) => `<tr><td>${ev.type}</td><td><strong>${ev.name}</strong></td><td>${ev.date || "-"}</td><td>${ev.severity}</td><td>${ev.notes || "-"}</td><td class="no-print"><button class="danger" onclick="removeItem('events',${i})">Remove</button></td></tr>`).join("")
+        ? events.map((ev) => `<tr><td>${ev.event_type}</td><td><strong>${ev.name}</strong></td><td>${ev.event_date || "-"}</td><td>${ev.severity}</td><td>${ev.notes || "-"}</td><td class="no-print"><button class="danger" onclick="deleteRow('health_events','${ev.id}')">Remove</button></td></tr>`).join("")
         : '<tr><td colspan="6" style="color:#64748b;">No symptoms or new diseases logged yet.</td></tr>';
     }
 
-    window.removeItem = (listName, i) => {
-      if (listName === "meds") { meds.splice(i, 1); localStorage.setItem(KEYS.meds, JSON.stringify(meds)); renderMeds(); }
-      if (listName === "labs") { labs.splice(i, 1); localStorage.setItem(KEYS.labs, JSON.stringify(labs)); renderLabs(); }
-      if (listName === "events") { events.splice(i, 1); localStorage.setItem(KEYS.events, JSON.stringify(events)); renderEvents(); }
+    window.deleteRow = async (table, id) => {
+      await sb.from(table).delete().eq("id", id);
+      await loadUserData();
     };
 
     // Autocomplete
@@ -466,34 +525,54 @@
       if (!e.target.closest("#medName") && !e.target.closest("#brandSuggestions")) suggestionsBox.style.display = "none";
     });
 
-    // Add buttons
-    document.getElementById("addMedBtn").addEventListener("click", () => {
+    // Add rows to Supabase
+    document.getElementById("addMedBtn").addEventListener("click", async () => {
       const name = medNameInput.value.trim();
       if (!name) return alert("Please enter a medicine name.");
-      meds.push({ name, dose: document.getElementById("medDose").value.trim(), freq: document.getElementById("medFreq").value.trim(), type: document.getElementById("medType").value, start: document.getElementById("medStart").value });
-      localStorage.setItem(KEYS.meds, JSON.stringify(meds));
+      await sb.from("medications").insert({
+        user_id: currentUser.id,
+        name,
+        dose: document.getElementById("medDose").value.trim(),
+        freq: document.getElementById("medFreq").value.trim(),
+        type: document.getElementById("medType").value,
+        start_date: document.getElementById("medStart").value || null,
+      });
       medNameInput.value = ""; document.getElementById("medDose").value = ""; document.getElementById("medFreq").value = ""; document.getElementById("medStart").value = "";
-      renderMeds();
+      await loadUserData();
     });
-    document.getElementById("addLabBtn").addEventListener("click", () => {
+
+    document.getElementById("addLabBtn").addEventListener("click", async () => {
       const test = document.getElementById("labTest").value.trim();
       const value = document.getElementById("labValue").value.trim();
       if (!test || !value) return alert("Please enter test name and value.");
-      labs.push({ test, value, unit: document.getElementById("labUnit").value.trim(), flag: document.getElementById("labFlag").value, date: document.getElementById("labDate").value });
-      localStorage.setItem(KEYS.labs, JSON.stringify(labs));
+      await sb.from("lab_results").insert({
+        user_id: currentUser.id,
+        test,
+        value,
+        unit: document.getElementById("labUnit").value.trim(),
+        flag: document.getElementById("labFlag").value,
+        report_date: document.getElementById("labDate").value || null,
+      });
       document.getElementById("labTest").value = ""; document.getElementById("labValue").value = ""; document.getElementById("labUnit").value = ""; document.getElementById("labDate").value = "";
-      renderLabs();
-    });
-    document.getElementById("addEventBtn").addEventListener("click", () => {
-      const name = document.getElementById("eventName").value.trim();
-      if (!name) return alert("Please enter a symptom or disease name.");
-      events.push({ type: document.getElementById("eventType").value, name, date: document.getElementById("eventDate").value, severity: document.getElementById("eventSeverity").value, notes: document.getElementById("eventNotes").value.trim() });
-      localStorage.setItem(KEYS.events, JSON.stringify(events));
-      document.getElementById("eventName").value = ""; document.getElementById("eventDate").value = ""; document.getElementById("eventNotes").value = "";
-      renderEvents();
+      await loadUserData();
     });
 
-    // Uploads
+    document.getElementById("addEventBtn").addEventListener("click", async () => {
+      const name = document.getElementById("eventName").value.trim();
+      if (!name) return alert("Please enter a symptom or disease name.");
+      await sb.from("health_events").insert({
+        user_id: currentUser.id,
+        event_type: document.getElementById("eventType").value,
+        name,
+        event_date: document.getElementById("eventDate").value || null,
+        severity: document.getElementById("eventSeverity").value,
+        notes: document.getElementById("eventNotes").value.trim(),
+      });
+      document.getElementById("eventName").value = ""; document.getElementById("eventDate").value = ""; document.getElementById("eventNotes").value = "";
+      await loadUserData();
+    });
+
+    // Prescription Upload -> Save to Supabase
     document.getElementById("extractRxBtn").addEventListener("click", async () => {
       const file = document.getElementById("rxFile").files[0];
       if (!file) return alert("Please select a prescription file.");
@@ -512,15 +591,26 @@
           const el = document.getElementById("historyNotes");
           el.value = el.value ? `${el.value}\n${ex.diagnosisOrNotes}` : ex.diagnosisOrNotes;
         }
+        await saveProfile();
+
         if (Array.isArray(ex.medications)) {
-          meds = [...meds, ...ex.medications.filter((m) => m && m.name)];
-          localStorage.setItem(KEYS.meds, JSON.stringify(meds));
-          renderMeds();
+          const rows = ex.medications.filter((m) => m && m.name).map((m) => ({
+            user_id: currentUser.id,
+            name: m.name,
+            dose: m.dose || "",
+            freq: m.freq || "",
+            type: m.type || "Prescription",
+            start_date: m.start || null,
+          }));
+          if (rows.length) await sb.from("medications").insert(rows);
         }
-        saveProfile(); status.textContent = ""; showApp();
+        await loadUserData();
+        status.textContent = "";
+        showApp();
       } catch { status.textContent = "Failed to read file."; }
     });
 
+    // Lab Upload -> Save to Supabase
     document.getElementById("extractLabBtn").addEventListener("click", async () => {
       const file = document.getElementById("labFile").files[0];
       if (!file) return alert("Please select a lab report file.");
@@ -531,25 +621,50 @@
         const data = await res.json();
         if (!res.ok) { status.textContent = data.error || "Could not extract lab report."; return; }
         const ex = data.extracted || {};
-        const rDate = ex.reportDate || "";
+        const rDate = ex.reportDate || null;
         if (Array.isArray(ex.results) && ex.results.length) {
-          const newLabs = ex.results.filter((r) => r && r.test).map((r) => ({ test: r.test, value: r.value || "", unit: r.unit || "", flag: r.flag || "", date: rDate }));
-          labs = [...labs, ...newLabs];
-          localStorage.setItem(KEYS.labs, JSON.stringify(labs));
-          renderLabs();
-          status.textContent = `Added ${newLabs.length} lab result(s). Please verify values.`;
+          const rows = ex.results.filter((r) => r && r.test).map((r) => ({
+            user_id: currentUser.id,
+            test: r.test,
+            value: String(r.value || ""),
+            unit: r.unit || "",
+            flag: r.flag || "",
+            report_date: rDate,
+          }));
+          if (rows.length) await sb.from("lab_results").insert(rows);
+          await loadUserData();
+          status.textContent = `Saved ${rows.length} lab result(s). Please verify values.`;
         } else {
           status.textContent = "No readable lab rows found. Please add manually.";
         }
       } catch { status.textContent = "Failed to read lab report."; }
     });
 
+    // Auth Actions
+    document.getElementById("loginBtn").addEventListener("click", async () => {
+      const email = document.getElementById("authEmail").value.trim();
+      const password = document.getElementById("authPassword").value;
+      const status = document.getElementById("authStatus");
+      status.textContent = "Signing in...";
+      const { error } = await sb.auth.signInWithPassword({ email, password });
+      status.textContent = error ? error.message : "";
+    });
+    document.getElementById("signupBtn").addEventListener("click", async () => {
+      const email = document.getElementById("authEmail").value.trim();
+      const password = document.getElementById("authPassword").value;
+      const status = document.getElementById("authStatus");
+      status.textContent = "Creating account...";
+      const { error } = await sb.auth.signUp({ email, password });
+      status.textContent = error ? error.message : "Account created! Check your email to verify (or log in if auto-confirmed).";
+    });
+    logoutBtn.addEventListener("click", async () => { await sb.auth.signOut(); });
+
     document.getElementById("manualBtn").addEventListener("click", showApp);
     switchModeBtn.addEventListener("click", showEntry);
     ["patientName", "ageOrDob", "doctorName", "allergies", "historyNotes"].forEach((id) => document.getElementById(id).addEventListener("change", saveProfile));
 
     document.getElementById("analyzeBtn").addEventListener("click", async () => {
-      saveProfile();
+      await saveProfile();
       const patient = {
         patientName: document.getElementById("patientName").value.trim(),
         ageOrDob: document.getElementById("ageOrDob").value.trim(),
@@ -569,16 +684,23 @@
     });
 
     document.getElementById("printBtn").addEventListener("click", () => window.print());
-    document.getElementById("clearBtn").addEventListener("click", () => {
-      if (!confirm("Clear all saved data in this browser?")) return;
-      meds = []; labs = []; events = [];
-      Object.values(KEYS).forEach((k) => localStorage.removeItem(k));
-      ["patientName", "ageOrDob", "doctorName", "allergies", "newItem", "historyNotes"].forEach((id) => (document.getElementById(id).value = ""));
-      renderMeds(); renderLabs(); renderEvents();
-      resultBox.textContent = 'Add your medications, lab results, or new symptoms above and click "Run Safety Check".';
-    });
 
-    loadProfile(); renderMeds(); renderLabs(); renderEvents();
+    // Initialize Supabase from backend config
+    (async () => {
+      const cfg = await (await fetch("/api/config")).json();
+      sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
+
+      sb.auth.onAuthStateChange(async (_event, session) => {
+        currentUser = session?.user || null;
+        if (currentUser) {
+          userEmailBadge.textContent = currentUser.email;
+          await loadUserData();
+          showEntry();
+        } else {
+          showAuth();
+        }
+      });
+    })();
   </script>
 </body>
 </html>

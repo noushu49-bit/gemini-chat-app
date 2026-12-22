@@ -11,13 +11,15 @@ const port = process.env.PORT || 3000;
 
 const apiKey = process.env.GEMINI_API_KEY;
 const sitePassword = process.env.SITE_PASSWORD;
+const supabaseUrl = process.env.SUPABASE_URL;
+const supabaseAnonKey = process.env.SUPABASE_ANON_KEY;
 
 if (!apiKey) {
   console.error("Missing GEMINI_API_KEY environment variable.");
   process.exit(1);
 }
-if (!sitePassword) {
-  console.error("Missing SITE_PASSWORD environment variable.");
+if (!supabaseUrl || !supabaseAnonKey) {
+  console.error("Missing SUPABASE_URL or SUPABASE_ANON_KEY environment variable.");
   process.exit(1);
 }
 
@@ -25,23 +27,30 @@ const ai = new GoogleGenAI({ apiKey });
 
 app.use(express.json({ limit: "12mb" }));
 
-// HTTP Basic Auth (Username: demo, Password: SITE_PASSWORD)
-app.use((req, res, next) => {
-  const authHeader = req.headers.authorization || "";
-  if (!authHeader.startsWith("Basic ")) {
-    res.setHeader("WWW-Authenticate", 'Basic realm="MedSafe Platform"');
-    return res.status(401).send("Authentication required");
-  }
-  const decoded = Buffer.from(authHeader.slice(6), "base64").toString("utf8");
-  const [, password] = decoded.split(":");
-  if (password !== sitePassword) {
-    res.setHeader("WWW-Authenticate", 'Basic realm="MedSafe Platform"');
-    return res.status(401).send("Invalid credentials");
-  }
-  next();
-});
+// Optional site-wide Basic Auth while testing (kept active if SITE_PASSWORD is set)
+if (sitePassword) {
+  app.use((req, res, next) => {
+    const authHeader = req.headers.authorization || "";
+    if (!authHeader.startsWith("Basic ")) {
+      res.setHeader("WWW-Authenticate", 'Basic realm="MedSafe Platform"');
+      return res.status(401).send("Authentication required");
+    }
+    const decoded = Buffer.from(authHeader.slice(6), "base64").toString("utf8");
+    const [, password] = decoded.split(":");
+    if (password !== sitePassword) {
+      res.setHeader("WWW-Authenticate", 'Basic realm="MedSafe Platform"');
+      return res.status(401).send("Invalid credentials");
+    }
+    next();
+  });
+}
 
 app.use(express.static(path.join(__dirname, "public")));
+
+// Expose ONLY public Supabase config to the browser
+app.get("/api/config", (req, res) => {
+  res.json({ supabaseUrl, supabaseAnonKey });
+});
 
 // 1. Extract Prescription
 app.post("/api/extract-prescription", async (req, res) => {
