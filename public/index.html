@@ -29,11 +29,16 @@
       background: var(--primary);
       color: #fff;
       padding: 18px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
     }
-    header h1 { margin: 0; font-size: 1.4rem; }
+    header h1 { margin: 0; font-size: 1.35rem; }
     header p { margin: 4px 0 0; font-size: 0.9rem; opacity: 0.92; }
     .container {
-      max-width: 960px;
+      max-width: 980px;
       margin: 24px auto;
       padding: 0 16px 48px;
       display: grid;
@@ -51,6 +56,11 @@
       font-size: 1.1rem;
       color: var(--primary-dark);
     }
+    .card h3 {
+      margin: 0 0 8px;
+      font-size: 1.02rem;
+      color: var(--text);
+    }
     .notice {
       background: var(--warn-bg);
       border: 1px solid var(--warn-border);
@@ -61,9 +71,15 @@
     }
     .grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-      gap: 10px;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 12px;
       margin-bottom: 12px;
+    }
+    .entry-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 16px;
+      margin-top: 12px;
     }
     label {
       display: block;
@@ -79,6 +95,7 @@
       border-radius: 8px;
       font-size: 0.92rem;
       font-family: inherit;
+      background: #fff;
     }
     textarea { min-height: 70px; resize: vertical; }
     button {
@@ -103,6 +120,29 @@
       padding: 4px 8px;
       font-size: 0.8rem;
     }
+    .suggestions {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      right: 0;
+      z-index: 30;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.12);
+      max-height: 220px;
+      overflow-y: auto;
+      margin-top: 2px;
+    }
+    .suggestion-item {
+      padding: 8px 12px;
+      cursor: pointer;
+      border-bottom: 1px solid #f1f5f9;
+      font-size: 0.88rem;
+    }
+    .suggestion-item:last-child { border-bottom: none; }
+    .suggestion-item:hover { background: #f0fdfa; }
+    .suggestion-item small { color: var(--muted); }
     table {
       width: 100%;
       border-collapse: collapse;
@@ -121,6 +161,11 @@
       gap: 10px;
       margin-top: 14px;
     }
+    #rxStatus {
+      margin-top: 10px;
+      font-size: 0.88rem;
+      color: var(--primary-dark);
+    }
     #result {
       white-space: pre-wrap;
       background: #f8fafc;
@@ -134,26 +179,89 @@
       header { background: #fff; color: #000; border-bottom: 2px solid #000; }
       button, .no-print { display: none !important; }
       .card { box-shadow: none; border: 1px solid #ccc; }
+      #entryScreen { display: none !important; }
+      #appScreen { display: block !important; }
     }
   </style>
 </head>
 <body>
   <header>
-    <h1>MedSafe — Personal Medication Safety & Health Record</h1>
-    <p>Phase 1 MVP • Check duplications, drug/food/supplement interactions & possible side-effect causes</p>
+    <div>
+      <h1>MedSafe — Personal Medication Safety & Health Record</h1>
+      <p>Phase 1 MVP • Duplication, drug/food/supplement checks & prescribing-cascade support</p>
+    </div>
+    <button id="switchModeBtn" class="secondary no-print" style="display:none;">Upload / Switch Mode</button>
   </header>
 
-  <main class="container">
+  <!-- 1. Entry Screen (shown before dashboard) -->
+  <div id="entryScreen" class="container">
     <div class="notice">
-      <strong>Important:</strong> Phase 1 stores your list locally in this browser only. AI results are for educational decision support—never stop or change a prescription without consulting a doctor or pharmacist.
+      <strong>Important:</strong> Phase 1 stores data locally in this browser. AI checks are educational decision support only—never stop or change a prescription without consulting a doctor or pharmacist.
     </div>
+
+    <div class="card">
+      <h2>How would you like to start?</h2>
+      <div class="entry-grid">
+        <div class="card">
+          <h3>Upload Prescription (Auto-Fill)</h3>
+          <p style="font-size:0.9rem;color:var(--muted);">
+            Upload a prescription photo or PDF. Details and medicines will auto-fill so you can review and edit before saving.
+          </p>
+          <input id="rxFile" type="file" accept="image/*,application/pdf" />
+          <div class="actions">
+            <button id="extractBtn">Read & Auto-Fill</button>
+          </div>
+          <div id="rxStatus"></div>
+        </div>
+
+        <div class="card">
+          <h3>Add Details Manually</h3>
+          <p style="font-size:0.9rem;color:var(--muted);">
+            Start directly with a blank form—enter patient profile, medications (with brand autocomplete), labs, and symptoms.
+          </p>
+          <div class="actions">
+            <button id="manualBtn" class="secondary">Continue Manually</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Main App Screen -->
+  <main id="appScreen" class="container" style="display:none;">
+    <div class="notice">
+      <strong>Educational Support Only:</strong> Always verify extracted prescription fields and consult a qualified doctor or pharmacist before altering doses or medications.
+    </div>
+
+    <section class="card">
+      <h2>Patient Profile</h2>
+      <div class="grid">
+        <div>
+          <label for="patientName">Patient Name</label>
+          <input id="patientName" placeholder="e.g., Arjun Nair" />
+        </div>
+        <div>
+          <label for="ageOrDob">Age / DOB</label>
+          <input id="ageOrDob" placeholder="e.g., 58 yrs" />
+        </div>
+        <div>
+          <label for="doctorName">Prescribing Doctor</label>
+          <input id="doctorName" placeholder="e.g., Dr. Menon" />
+        </div>
+        <div>
+          <label for="allergies">Known Allergies</label>
+          <input id="allergies" placeholder="e.g., Penicillin, Sulfa" />
+        </div>
+      </div>
+    </section>
 
     <section class="card">
       <h2>1. Current Medications, Vitamins & Supplements</h2>
       <div class="grid no-print">
-        <div>
+        <div style="position:relative;">
           <label for="medName">Medicine / Supplement Name</label>
-          <input id="medName" placeholder="e.g., Metformin, Vitamin D3" />
+          <input id="medName" autocomplete="off" placeholder="Type starting letter (e.g., A, M, D, T)..." />
+          <div id="brandSuggestions" class="suggestions" style="display:none;"></div>
         </div>
         <div>
           <label for="medDose">Dose</label>
@@ -214,7 +322,7 @@
       </div>
       <div>
         <label for="historyNotes">Past Medicine Reactions / Doctor Notes (Optional)</label>
-        <textarea id="historyNotes" placeholder="e.g., Allergic to penicillin; started BP tablet 2 weeks ago"></textarea>
+        <textarea id="historyNotes" placeholder="e.g., Started BP tablet 2 weeks ago; note any unusual changes"></textarea>
       </div>
 
       <div class="actions no-print">
@@ -231,11 +339,63 @@
   </main>
 
   <script>
-    const STORAGE_KEY = "medsafe_meds_v1";
-    let meds = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+    const MEDS_KEY = "medsafe_meds_v1";
+    const PROFILE_KEY = "medsafe_profile_v1";
 
+    const MEDICINE_BRANDS = [
+      { brand: "Augmentin 625 Duo", salt: "Amoxicillin + Clavulanate", type: "Prescription" },
+      { brand: "Azithral 500", salt: "Azithromycin", type: "Prescription" },
+      { brand: "Atorva 10", salt: "Atorvastatin", type: "Prescription" },
+      { brand: "Dolo 650", salt: "Paracetamol", type: "OTC" },
+      { brand: "Ecosprin 75", salt: "Aspirin", type: "Prescription" },
+      { brand: "Glycomet-GP 2", salt: "Glimepiride + Metformin", type: "Prescription" },
+      { brand: "Metformin SR 500", salt: "Metformin", type: "Prescription" },
+      { brand: "Pan-D", salt: "Pantoprazole + Domperidone", type: "Prescription" },
+      { brand: "Shelcal 500", salt: "Calcium + Vitamin D3", type: "Vitamin" },
+      { brand: "Telma 40", salt: "Telmisartan", type: "Prescription" }
+    ];
+
+    let meds = JSON.parse(localStorage.getItem(MEDS_KEY) || "[]");
+
+    const entryScreen = document.getElementById("entryScreen");
+    const appScreen = document.getElementById("appScreen");
+    const switchModeBtn = document.getElementById("switchModeBtn");
     const medTableBody = document.getElementById("medTableBody");
     const resultBox = document.getElementById("result");
+    const medNameInput = document.getElementById("medName");
+    const suggestionsBox = document.getElementById("brandSuggestions");
+
+    function showApp() {
+      entryScreen.style.display = "none";
+      appScreen.style.display = "grid";
+      switchModeBtn.style.display = "inline-block";
+    }
+
+    function showEntry() {
+      appScreen.style.display = "none";
+      entryScreen.style.display = "grid";
+      switchModeBtn.style.display = "none";
+    }
+
+    function saveProfile() {
+      const profile = {
+        patientName: document.getElementById("patientName").value.trim(),
+        ageOrDob: document.getElementById("ageOrDob").value.trim(),
+        doctorName: document.getElementById("doctorName").value.trim(),
+        allergies: document.getElementById("allergies").value.trim(),
+        historyNotes: document.getElementById("historyNotes").value.trim(),
+      };
+      localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
+    }
+
+    function loadProfile() {
+      const profile = JSON.parse(localStorage.getItem(PROFILE_KEY) || "{}");
+      if (profile.patientName) document.getElementById("patientName").value = profile.patientName;
+      if (profile.ageOrDob) document.getElementById("ageOrDob").value = profile.ageOrDob;
+      if (profile.doctorName) document.getElementById("doctorName").value = profile.doctorName;
+      if (profile.allergies) document.getElementById("allergies").value = profile.allergies;
+      if (profile.historyNotes) document.getElementById("historyNotes").value = profile.historyNotes;
+    }
 
     function renderMeds() {
       medTableBody.innerHTML = "";
@@ -249,7 +409,7 @@
           <td><strong>${m.name}</strong></td>
           <td>${m.dose || "-"}</td>
           <td>${m.freq || "-"}</td>
-          <td>${m.type}</td>
+          <td>${m.type || "Prescription"}</td>
           <td>${m.start || "-"}</td>
           <td class="no-print"><button class="danger" onclick="removeMed(${i})">Remove</button></td>
         `;
@@ -259,12 +419,50 @@
 
     window.removeMed = (index) => {
       meds.splice(index, 1);
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(meds));
+      localStorage.setItem(MEDS_KEY, JSON.stringify(meds));
       renderMeds();
     };
 
+    // Letter-by-letter brand autocomplete
+    medNameInput.addEventListener("input", () => {
+      const q = medNameInput.value.trim().toLowerCase();
+      if (!q) {
+        suggestionsBox.style.display = "none";
+        return;
+      }
+      const matches = MEDICINE_BRANDS.filter((m) => m.brand.toLowerCase().startsWith(q));
+      if (!matches.length) {
+        suggestionsBox.style.display = "none";
+        return;
+      }
+      suggestionsBox.innerHTML = matches
+        .map(
+          (m) => `
+            <div class="suggestion-item" data-brand="${m.brand}" data-type="${m.type}">
+              <strong>${m.brand}</strong> <small>(${m.salt})</small>
+            </div>
+          `
+        )
+        .join("");
+      suggestionsBox.style.display = "block";
+    });
+
+    suggestionsBox.addEventListener("click", (e) => {
+      const item = e.target.closest(".suggestion-item");
+      if (!item) return;
+      medNameInput.value = item.dataset.brand;
+      document.getElementById("medType").value = item.dataset.type;
+      suggestionsBox.style.display = "none";
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest("#medName") && !e.target.closest("#brandSuggestions")) {
+        suggestionsBox.style.display = "none";
+      }
+    });
+
     document.getElementById("addMedBtn").addEventListener("click", () => {
-      const name = document.getElementById("medName").value.trim();
+      const name = medNameInput.value.trim();
       if (!name) return alert("Please enter a medicine or supplement name.");
       meds.push({
         name,
@@ -273,15 +471,88 @@
         type: document.getElementById("medType").value,
         start: document.getElementById("medStart").value,
       });
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(meds));
-      document.getElementById("medName").value = "";
+      localStorage.setItem(MEDS_KEY, JSON.stringify(meds));
+      medNameInput.value = "";
       document.getElementById("medDose").value = "";
       document.getElementById("medFreq").value = "";
       document.getElementById("medStart").value = "";
+      suggestionsBox.style.display = "none";
       renderMeds();
     });
 
+    document.getElementById("manualBtn").addEventListener("click", showApp);
+    switchModeBtn.addEventListener("click", showEntry);
+
+    document.getElementById("extractBtn").addEventListener("click", async () => {
+      const file = document.getElementById("rxFile").files[0];
+      if (!file) return alert("Please select a prescription image or PDF.");
+      const status = document.getElementById("rxStatus");
+      status.textContent = "Reading prescription and extracting details...";
+
+      try {
+        const base64Data = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result.split(",")[1]);
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+
+        const res = await fetch("/api/extract-prescription", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ base64Data, mimeType: file.type }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          status.textContent = data.error || "Could not extract prescription.";
+          return;
+        }
+
+        const ex = data.extracted || {};
+        if (ex.patientName) document.getElementById("patientName").value = ex.patientName;
+        if (ex.ageOrDob) document.getElementById("ageOrDob").value = ex.ageOrDob;
+        if (ex.doctorName) document.getElementById("doctorName").value = ex.doctorName;
+        if (ex.allergies) document.getElementById("allergies").value = ex.allergies;
+        if (ex.diagnosisOrNotes) {
+          const notesEl = document.getElementById("historyNotes");
+          notesEl.value = notesEl.value ? `${notesEl.value}\n${ex.diagnosisOrNotes}` : ex.diagnosisOrNotes;
+        }
+
+        if (Array.isArray(ex.medications) && ex.medications.length) {
+          const validMeds = ex.medications
+            .filter((m) => m && m.name)
+            .map((m) => ({
+              name: m.name,
+              dose: m.dose || "",
+              freq: m.freq || "",
+              type: m.type || "Prescription",
+              start: m.start || "",
+            }));
+          meds = [...meds, ...validMeds];
+          localStorage.setItem(MEDS_KEY, JSON.stringify(meds));
+          renderMeds();
+        }
+
+        saveProfile();
+        status.textContent = "";
+        showApp();
+      } catch (err) {
+        status.textContent = "Failed to read file. Please try again or enter manually.";
+      }
+    });
+
+    ["patientName", "ageOrDob", "doctorName", "allergies", "historyNotes"].forEach((id) => {
+      document.getElementById(id).addEventListener("change", saveProfile);
+    });
+
     document.getElementById("analyzeBtn").addEventListener("click", async () => {
+      saveProfile();
+      const patient = {
+        patientName: document.getElementById("patientName").value.trim(),
+        ageOrDob: document.getElementById("ageOrDob").value.trim(),
+        doctorName: document.getElementById("doctorName").value.trim(),
+        allergies: document.getElementById("allergies").value.trim(),
+      };
       const newItem = document.getElementById("newItem").value.trim();
       const symptom = document.getElementById("symptom").value.trim();
       const labs = document.getElementById("labs").value.trim();
@@ -296,7 +567,7 @@
         const res = await fetch("/api/analyze", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ meds, newItem, symptom, labs, historyNotes }),
+          body: JSON.stringify({ patient, meds, newItem, symptom, labs, historyNotes }),
         });
         const data = await res.json();
         resultBox.textContent = data.result || data.error || "Unable to generate report.";
@@ -308,13 +579,18 @@
     document.getElementById("printBtn").addEventListener("click", () => window.print());
 
     document.getElementById("clearBtn").addEventListener("click", () => {
-      if (!confirm("Clear all saved medications in this browser?")) return;
+      if (!confirm("Clear all saved medications and profile data in this browser?")) return;
       meds = [];
-      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(MEDS_KEY);
+      localStorage.removeItem(PROFILE_KEY);
+      ["patientName", "ageOrDob", "doctorName", "allergies", "newItem", "symptom", "labs", "historyNotes"].forEach(
+        (id) => (document.getElementById(id).value = "")
+      );
       renderMeds();
       resultBox.textContent = 'Add your medications or symptoms above and click "Run Safety Check".';
     });
 
+    loadProfile();
     renderMeds();
   </script>
 </body>

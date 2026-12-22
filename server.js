@@ -23,7 +23,7 @@ if (!sitePassword) {
 
 const ai = new GoogleGenAI({ apiKey });
 
-app.use(express.json({ limit: "1mb" }));
+app.use(express.json({ limit: "10mb" }));
 
 // HTTP Basic Auth (Username: demo, Password: SITE_PASSWORD)
 app.use((req, res, next) => {
@@ -43,9 +43,54 @@ app.use((req, res, next) => {
 
 app.use(express.static(path.join(__dirname, "public")));
 
+app.post("/api/extract-prescription", async (req, res) => {
+  try {
+    const { base64Data, mimeType } = req.body || {};
+    if (!base64Data || !mimeType) {
+      return res.status(400).json({ error: "Please upload a prescription image or PDF." });
+    }
+
+    const prompt = `
+Extract patient and prescription details from this document.
+Return ONLY valid JSON (no markdown fences) with this exact structure:
+{
+  "patientName": "",
+  "ageOrDob": "",
+  "doctorName": "",
+  "prescriptionDate": "",
+  "allergies": "",
+  "diagnosisOrNotes": "",
+  "medications": [
+    { "name": "", "dose": "", "freq": "", "type": "Prescription", "start": "" }
+  ]
+}
+If a field is unreadable or missing, use an empty string "".
+`;
+
+    const response = await ai.models.generateContent({
+      model: "gemini-3.5-flash-lite",
+      contents: [
+        { inlineData: { data: base64Data, mimeType } },
+        prompt,
+      ],
+    });
+
+    const raw = (response.text || "")
+      .trim()
+      .replace(/^```json\s*/i, "")
+      .replace(/```$/i, "")
+      .trim();
+    const parsed = JSON.parse(raw);
+    res.json({ extracted: parsed });
+  } catch (err) {
+    console.error("Prescription extract error:", err);
+    res.status(500).json({ error: "Could not read prescription clearly. Try a sharper image or enter manually." });
+  }
+});
+
 app.post("/api/analyze", async (req, res) => {
   try {
-    const { meds, newItem, symptom, labs, historyNotes } = req.body || {};
+    const { patient, meds, newItem, symptom, labs, historyNotes } = req.body || {};
 
     if ((!meds || meds.length === 0) && !newItem && !symptom) {
       return res.status(400).json({ error: "Please add at least one medication, new prescription, or symptom." });
@@ -59,12 +104,12 @@ You are a clinical medication-safety support assistant designed to help patients
 4. Drug-food / alcohol / beverage interactions.
 5. Prescribing cascades (whether a new or acute symptom could actually be a side effect or interaction from an existing medication, suggesting questions the patient can ask their doctor about adjusting/switching a current drug instead of adding another medication).
 
-Patient Data:
-- Current Medications & Supplements: ${JSON.stringify(meds || [], null, 2)}
-- New Medicine / Prescription Being Considered: ${newItem || "None"}
-- New Symptom / Unusual Change: ${symptom || "None"}
-- Recent Lab Results / Vitals: ${labs || "None"}
-- Past History / Notes: ${historyNotes || "None"}
+Patient Profile: ${JSON.stringify(patient || {}, null, 2)}
+Current Medications & Supplements: ${JSON.stringify(meds || [], null, 2)}
+New Medicine / Prescription Being Considered: ${newItem || "None"}
+New Symptom / Unusual Change: ${symptom || "None"}
+Recent Lab Results / Vitals: ${labs || "None"}
+Past History / Notes: ${historyNotes || "None"}
 
 Respond clearly using these exact headings (use plain, easy-to-read bullet points):
 1. **Risk Summary** (Low / Moderate / High / Urgent — with a 1-sentence reason)
