@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MedSafe — Chronic Care & GP Safety Record</title>
-  <script src="[https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2](https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2)"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
       --bg: #f4f7fb;
@@ -817,18 +817,20 @@
 
     // Auth Actions
     document.getElementById("loginBtn").addEventListener("click", async () => {
+      const status = document.getElementById("authStatus");
+      if (!sb) { status.textContent = "App is still loading. Please refresh the page."; return; }
       const email = document.getElementById("authEmail").value.trim();
       const password = document.getElementById("authPassword").value;
-      const status = document.getElementById("authStatus");
       if (!email || !password) { status.textContent = "Please enter both email and password."; return; }
       status.textContent = "Signing in...";
       const { error } = await sb.auth.signInWithPassword({ email, password });
       status.textContent = error ? error.message : "";
     });
     document.getElementById("signupBtn").addEventListener("click", async () => {
+      const status = document.getElementById("authStatus");
+      if (!sb) { status.textContent = "App is still loading. Please refresh the page."; return; }
       const email = document.getElementById("authEmail").value.trim();
       const password = document.getElementById("authPassword").value;
-      const status = document.getElementById("authStatus");
       if (!email || password.length < 6) { status.textContent = "Please enter a valid email and a password with at least 6 characters."; return; }
       status.textContent = "Creating account...";
       const { data, error } = await sb.auth.signUp({ email, password });
@@ -836,7 +838,7 @@
       if (data.session) { status.textContent = ""; return; }
       status.textContent = "Account created! Now click Log In.";
     });
-    logoutBtn.addEventListener("click", async () => { await sb.auth.signOut(); });
+    logoutBtn.addEventListener("click", async () => { if (sb) await sb.auth.signOut(); });
 
     document.getElementById("manualBtn").addEventListener("click", showApp);
     switchModeBtn.addEventListener("click", showEntry);
@@ -866,6 +868,10 @@
 
     // Initialize Supabase from backend config
     (async () => {
+      if (!window.supabase || !window.supabase.createClient) {
+        document.getElementById("authStatus").textContent = "Supabase library failed to load. Check internet connection or script URL.";
+        return;
+      }
       const cfg = await (await fetch("/api/config")).json();
       doctorShareEnabled = Boolean(cfg.doctorShareEnabled);
       sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
