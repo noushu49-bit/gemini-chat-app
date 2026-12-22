@@ -640,23 +640,41 @@
       } catch { status.textContent = "Failed to read lab report."; }
     });
 
-    // Auth Actions
+    // Auth Actions (with validation & instant login when email confirm is OFF in Supabase)
     document.getElementById("loginBtn").addEventListener("click", async () => {
       const email = document.getElementById("authEmail").value.trim();
       const password = document.getElementById("authPassword").value;
       const status = document.getElementById("authStatus");
+      if (!email || !password) {
+        status.textContent = "Please enter both email and password.";
+        return;
+      }
       status.textContent = "Signing in...";
       const { error } = await sb.auth.signInWithPassword({ email, password });
       status.textContent = error ? error.message : "";
     });
+
     document.getElementById("signupBtn").addEventListener("click", async () => {
       const email = document.getElementById("authEmail").value.trim();
       const password = document.getElementById("authPassword").value;
       const status = document.getElementById("authStatus");
+      if (!email || password.length < 6) {
+        status.textContent = "Please enter a valid email and a password with at least 6 characters.";
+        return;
+      }
       status.textContent = "Creating account...";
-      const { error } = await sb.auth.signUp({ email, password });
-      status.textContent = error ? error.message : "Account created! Check your email to verify (or log in if auto-confirmed).";
+      const { data, error } = await sb.auth.signUp({ email, password });
+      if (error) {
+        status.textContent = error.message;
+        return;
+      }
+      if (data.session) {
+        status.textContent = "";
+        return; // Automatically opens the app via onAuthStateChange
+      }
+      status.textContent = "Account created! Now click Log In.";
     });
+
     logoutBtn.addEventListener("click", async () => { await sb.auth.signOut(); });
 
     document.getElementById("manualBtn").addEventListener("click", showApp);
