@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gemini Chat</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 40px auto; padding: 0 16px; }
+    #log { border: 1px solid #ddd; border-radius: 8px; padding: 16px; min-height: 300px; white-space: pre-wrap; margin-bottom: 12px; }
+    form { display: flex; gap: 8px; }
+    input { flex: 1; padding: 10px; font-size: 16px; }
+    button { padding: 10px 18px; font-size: 16px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <h1>Gemini Chat</h1>
+  <div id="log">Signed in as demo. Ask anything to get started.</div>
+  <form id="form">
+    <input id="input" type="text" placeholder="Type a message..." required />
+    <button type="submit">Send</button>
+  </form>
+  <script>
+    const form = document.getElementById("form");
+    const input = document.getElementById("input");
+    const log = document.getElementById("log");
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const message = input.value.trim();
+      if (!message) return;
+      input.value = "";
+      log.textContent += `\n\nYou: ${message}\nGemini: thinking...`;
+
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message }),
+      });
+      const data = await res.json();
+      log.textContent = log.textContent.replace(/\nGemini: thinking\.\.\.$/, `\nGemini: ${data.reply || data.error}`);
+    });
+  </script>
+</body>
+</html>
