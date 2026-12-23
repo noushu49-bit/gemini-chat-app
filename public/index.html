@@ -987,6 +987,78 @@
       .card { box-shadow: none; border: 1px solid #cbd5e1; break-inside: avoid; }
       #appScreen { display: grid !important; }
     }
+    /* Clean Tabbed Workspace */
+    .app-tabs {
+      position: sticky;
+      top: 65px;
+      z-index: 35;
+      display: flex;
+      gap: 6px;
+      padding: 6px;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: var(--shadow-sm);
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .app-tabs::-webkit-scrollbar { display: none; }
+    .app-tab {
+      flex-shrink: 0;
+      background: transparent;
+      color: var(--muted);
+      border: none;
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      box-shadow: none;
+      white-space: nowrap;
+    }
+    .app-tab:hover {
+      background: var(--surface-soft);
+      color: var(--text);
+      filter: none;
+      box-shadow: none;
+    }
+    .app-tab.active {
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+      color: #fff;
+      box-shadow: 0 3px 10px rgba(13, 148, 136, 0.24);
+    }
+    .tab-hidden, .form-collapsed { display: none !important; }
+    .quick-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .quick-btn {
+      background: var(--surface-soft);
+      color: var(--primary-deeper);
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 9px 14px;
+      font-size: 0.83rem;
+      font-weight: 600;
+      box-shadow: none;
+    }
+    .quick-btn:hover {
+      background: var(--primary-soft);
+      border-color: var(--primary);
+      filter: none;
+      box-shadow: none;
+    }
+    .form-toggle-btn {
+      padding: 7px 12px;
+      font-size: 0.8rem;
+    }
+    @media print {
+      .app-tabs, .form-toggle-btn, #overviewQuickActions { display: none !important; }
+      .tab-hidden, .form-collapsed { display: block !important; }
+      .tab-hidden.no-print, .form-collapsed.no-print { display: none !important; }
+    }
   </style>
 </head>
 <body>
@@ -1092,6 +1164,25 @@
 
   <!-- 3. Main Health Record Screen -->
   <main id="appScreen" class="container" style="display:none;">
+    <nav class="app-tabs no-print" id="appTabs" aria-label="MedSafe sections">
+      <button type="button" class="app-tab active" data-tab="overview">Overview</button>
+      <button type="button" class="app-tab" data-tab="medicines">Medicines</button>
+      <button type="button" class="app-tab" data-tab="labs">Labs</button>
+      <button type="button" class="app-tab" data-tab="symptoms">Symptoms</button>
+      <button type="button" class="app-tab" data-tab="gp">GP Check</button>
+      <button type="button" class="app-tab" data-tab="profile">Profile &amp; Share</button>
+    </nav>
+
+    <section class="card no-print" id="overviewQuickActions" style="padding:18px 20px;">
+      <div style="font-size:0.78rem;font-weight:700;color:var(--muted);margin-bottom:10px;text-transform:uppercase;letter-spacing:0.04em;">Quick Actions</div>
+      <div class="quick-grid">
+        <button type="button" class="quick-btn" data-goto="medicines" data-open-form="meds">+ Scan / Add Medicine</button>
+        <button type="button" class="quick-btn" data-goto="labs" data-open-form="labs">+ Upload / Add Lab</button>
+        <button type="button" class="quick-btn" data-goto="symptoms" data-open-form="events">+ Log Symptom</button>
+        <button type="button" class="quick-btn" data-goto="gp">Run GP Safety Check</button>
+        <button type="button" class="quick-btn" data-goto="profile">Profile &amp; GP Link</button>
+      </div>
+    </section>
     <!-- Summary Stats -->
     <div class="stats-grid no-print">
       <div class="stat-card">
@@ -4109,6 +4200,140 @@ document.getElementById("allergies").addEventListener("input", () => {
         })
         .join("");
     }
+    // ---- Clean Tab Navigation & Collapsible Forms ----
+    (function setupCleanTabs() {
+      const tabBar = document.getElementById("appTabs");
+      if (!tabBar) return;
+
+      const statsGrid = document.querySelector("#appScreen .stats-grid");
+      const quickActions = document.getElementById("overviewQuickActions");
+      const secAlerts = document.getElementById("liveAlertsSection");
+      const secProfile = document.getElementById("patientName")?.closest("section");
+      const secShare = document.getElementById("createShareBtn")?.closest("section");
+      const secMeds = document.getElementById("medTableBody")?.closest("section");
+      const secLabs = document.getElementById("labTableBody")?.closest("section");
+      const secEvents = document.getElementById("eventTableBody")?.closest("section");
+      const secGpCheck = document.getElementById("analyzeBtn")?.closest("section");
+      const secReport = document.getElementById("result")?.closest("section");
+
+      const map = [
+        [statsGrid, ["overview"]],
+        [quickActions, ["overview"]],
+        [secAlerts, ["overview", "gp"]],
+        [secMeds, ["medicines"]],
+        [secLabs, ["labs"]],
+        [secEvents, ["symptoms"]],
+        [secGpCheck, ["gp"]],
+        [secReport, ["gp"]],
+        [secProfile, ["profile"]],
+        [secShare, ["profile"]],
+      ];
+
+      function switchTab(tab) {
+        tabBar.querySelectorAll(".app-tab").forEach((btn) => {
+          btn.classList.toggle("active", btn.dataset.tab === tab);
+        });
+        map.forEach(([el, tabs]) => {
+          if (!el) return;
+          el.classList.toggle("tab-hidden", !tabs.includes(tab));
+        });
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+
+      // Collapsible Add/Scan forms so tables stay clean & easy to read
+      const formGroups = {};
+      function registerCollapsible(key, section, openLabel, startOpen) {
+        if (!section) return;
+        const header = section.querySelector(".card-header");
+        const children = Array.from(section.children).filter(
+          (el) =>
+            !el.classList.contains("card-header") &&
+            !el.classList.contains("table-wrap") &&
+            el.id !== "dailyScheduleBox" &&
+            el.id !== "labTrendBox" &&
+            el.id !== "labStatus"
+        );
+        if (!header || !children.length) return;
+
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "form-toggle-btn no-print";
+        header.appendChild(btn);
+
+        formGroups[key] = { children, btn, openLabel, isOpen: Boolean(startOpen) };
+        applyFormState(key);
+
+        btn.addEventListener("click", () => {
+          formGroups[key].isOpen = !formGroups[key].isOpen;
+          applyFormState(key);
+        });
+      }
+
+      function applyFormState(key) {
+        const g = formGroups[key];
+        if (!g) return;
+        g.children.forEach((el) => el.classList.toggle("form-collapsed", !g.isOpen));
+        g.btn.className = g.isOpen ? "secondary form-toggle-btn no-print" : "form-toggle-btn no-print";
+        g.btn.textContent = g.isOpen ? "Hide Form" : g.openLabel;
+      }
+
+      function setFormOpen(key, open) {
+        if (!formGroups[key]) return;
+        formGroups[key].isOpen = Boolean(open);
+        applyFormState(key);
+      }
+
+      registerCollapsible("meds", secMeds, "+ Add / Scan Medicine", false);
+      registerCollapsible("labs", secLabs, "+ Add / Upload Lab", false);
+      registerCollapsible("events", secEvents, "+ Log Symptom", false);
+
+      tabBar.addEventListener("click", (e) => {
+        const btn = e.target.closest(".app-tab");
+        if (btn && btn.dataset.tab) switchTab(btn.dataset.tab);
+      });
+
+      quickActions?.addEventListener("click", (e) => {
+        const btn = e.target.closest(".quick-btn");
+        if (!btn) return;
+        switchTab(btn.dataset.goto);
+        if (btn.dataset.openForm) setFormOpen(btn.dataset.openForm, true);
+      });
+
+      // Clicking Summary Stat Cards jumps directly to that tab
+      [
+        ["statMeds", "medicines"],
+        ["statLabs", "labs"],
+        ["statEvents", "symptoms"],
+        ["statShares", "profile"],
+      ].forEach(([id, tab]) => {
+        const card = document.getElementById(id)?.closest(".stat-card");
+        if (!card) return;
+        card.classList.add("clickable");
+        card.addEventListener("click", () => switchTab(tab));
+      });
+      document.getElementById("statAlertsCard")?.addEventListener("click", () => {
+        switchTab("overview");
+        setTimeout(() => secAlerts?.scrollIntoView({ behavior: "smooth", block: "start" }), 30);
+      });
+
+      // Auto-switch tab & open form when user clicks Edit on a row
+      const _origEditMed = window.editMed;
+      window.editMed = (id) => {
+        switchTab("medicines");
+        setFormOpen("meds", true);
+        if (typeof _origEditMed === "function") _origEditMed(id);
+      };
+      const _origEditLab = window.editLab;
+      window.editLab = (id) => {
+        switchTab("labs");
+        setFormOpen("labs", true);
+        if (typeof _origEditLab === "function") _origEditLab(id);
+      };
+
+      // Default landing tab when opening Health Record
+      switchTab("overview");
+      window.medsafeSwitchTab = switchTab;
+    })();
     document.getElementById("printBtn").addEventListener("click", () => window.print());
 
     // Initialize Supabase from backend config
