@@ -391,7 +391,64 @@ Include a brief disclaimer that this is educational decision support only and ne
     res.status(500).json({ error: `Safety analysis error: ${err?.message || "Check server logs."}` });
   }
 });
+// 4. Simple Malayalam / Arabic Family Summary for Elderly Parents
+app.post("/api/translate-summary", async (req, res) => {
+  try {
+    const { reportText, language } = req.body || {};
+    if (!reportText || !String(reportText).trim()) {
+      return res.status(400).json({ error: "Please run Safety Check first to generate the English report." });
+    }
+    if (language !== "ml" && language !== "ar") {
+      return res.status(400).json({ error: "Unsupported language. Use 'ml' or 'ar'." });
+    }
 
+    const prompt =
+      language === "ml"
+        ? `
+You are translating a clinical medication-safety report into VERY SIMPLE, warm, everyday Malayalam (മലയാളം script) so elderly parents can easily understand it.
+
+Rules:
+- Avoid difficult Sanskritized or heavy medical jargon; use simple spoken Malayalam.
+- Keep exact medicine brand names (in English letters where clearer), doses (e.g., 500 mg), and lab numbers unchanged.
+- Do not invent facts or change any warning level.
+- Use short, easy-to-read bullet points with these 4 exact headings:
+  1. ചുരുക്കത്തിൽ (Summary)
+  2. പ്രധാന മുന്നറിയിപ്പുകൾ (Important Warnings)
+  3. ഡോക്ടറോട് ചോദിക്കേണ്ടവ (Questions for the Doctor)
+  4. ശ്രദ്ധിക്കുക (Reminder: never stop or change any prescribed medicine without asking a doctor or pharmacist)
+
+English Report:
+${String(reportText).slice(0, 12000)}
+`
+        : `
+You are translating a clinical medication-safety report into SIMPLE, clear Modern Standard Arabic (العربية) so elderly parents and family members can easily understand it.
+
+Rules:
+- Use calm, easy everyday Arabic phrasing rather than overly technical terms.
+- Keep exact medicine brand names (keep English brand names in brackets where helpful), doses (e.g., 500 mg), and lab numbers unchanged.
+- Do not invent facts or change any warning level.
+- Use short, easy-to-read bullet points with these 4 exact headings:
+  1. الملخص السريع
+  2. أهم التنبيهات والتعارضات
+  3. أسئلة مهمة للطبيب
+  4. تنبيه مهم (Do not stop or change any prescribed medicine without asking a doctor or pharmacist)
+
+English Report:
+${String(reportText).slice(0, 12000)}
+`;
+
+    const response = await generateWithFallback(prompt);
+    res.json({
+      summary: response.text || "Unable to generate summary.",
+      language,
+    });
+  } catch (err) {
+    console.error("Translate summary error:", err);
+    res.status(500).json({
+      error: `Summary translation error: ${err?.message || "Check server logs."}`,
+    });
+  }
+});
 app.listen(port, () => {
   console.log(`Server running on port ${port}`);
 });

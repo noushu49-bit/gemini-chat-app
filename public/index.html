@@ -736,7 +736,117 @@
       border: 1px solid var(--border);
       margin-bottom: 14px;
     }
+/* Lab Trend Chart */
+    .trend-box {
+      margin-top: 18px;
+      padding: 16px;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+    }
+    .trend-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .trend-title {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .trend-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .trend-chip {
+      background: #fff;
+      color: var(--muted);
+      border: 1px solid var(--border-strong);
+      border-radius: 999px;
+      padding: 4px 11px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      box-shadow: none;
+    }
+    .trend-chip:hover {
+      background: var(--primary-soft);
+      color: var(--primary-deeper);
+      border-color: var(--primary);
+      filter: none;
+    }
+    .trend-chip.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    .trend-chip:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .trend-svg-wrap {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px;
+    }
+    .trend-meta {
+      margin-top: 8px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+    }
 
+    /* Safety Report Language Switcher */
+    .lang-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .lang-btn {
+      background: #fff;
+      color: var(--primary-deeper);
+      border: 1px solid var(--border-strong);
+      padding: 7px 14px;
+      font-size: 0.83rem;
+      box-shadow: none;
+    }
+    .lang-btn:hover {
+      background: var(--primary-soft);
+      border-color: var(--primary);
+      filter: none;
+    }
+    .lang-btn.active {
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+      color: #fff;
+      border-color: transparent;
+    }
+    #familySummaryBox {
+      display: none;
+      white-space: pre-wrap;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent);
+      border-radius: var(--radius-md);
+      padding: 18px;
+      font-size: 0.96rem;
+      line-height: 1.8;
+      color: #1e293b;
+      font-family: "Plus Jakarta Sans", system-ui, "Noto Sans Malayalam", "Noto Sans Arabic", sans-serif;
+    }
+    #familySummaryBox[dir="rtl"] {
+      border-left: 1px solid var(--border);
+      border-right: 4px solid var(--accent);
+      text-align: right;
+    }
     @media (max-width: 780px) {
       .auth-split { grid-template-columns: 1fr; }
       .auth-hero { padding: 28px 24px; }
@@ -1032,6 +1142,17 @@
           <tbody id="labTableBody"></tbody>
         </table>
       </div>
+      <div class="trend-box" id="labTrendBox">
+        <div class="trend-header">
+          <div class="trend-title">Lab Results Trend Chart</div>
+          <select id="trendTestSelect" style="width:auto;min-width:180px;padding:6px 10px;font-size:0.84rem;">
+            <option value="">Select a test...</option>
+          </select>
+        </div>
+        <div class="trend-chips no-print" id="trendChips"></div>
+        <div class="trend-svg-wrap" id="trendChartArea"></div>
+        <div class="trend-meta" id="trendMeta"></div>
+      </div>
     </section>
 
     <section class="card">
@@ -1109,7 +1230,14 @@
           <h2>Safety Analysis Report for Patient &amp; GP</h2>
         </div>
       </div>
+      <div class="lang-bar no-print">
+        <button type="button" id="langEnBtn" class="lang-btn active">English (GP Report)</button>
+        <button type="button" id="langMlBtn" class="lang-btn">മലയാളം Summary (Parents)</button>
+        <button type="button" id="langArBtn" class="lang-btn">العربية Summary (Arabic)</button>
+      </div>
+      <div id="familySummaryStatus" class="status no-print" style="margin-top:0;margin-bottom:8px;"></div>
       <div id="result">Add your medications, vitamins/supplements, lab results, or new symptoms above and click "Run Safety Check".</div>
+      <div id="familySummaryBox" dir="ltr"></div>
     </section>
   </main>
 
@@ -2321,6 +2449,7 @@ checkAllergyMatches(withTag, profiles, addAlert);
       shareLinks = sRes.data || [];
       renderMeds();
       renderLabs();
+      renderLabTrendChart();
       renderEvents();
       renderShareLinks();
       updateStats();
@@ -2998,12 +3127,286 @@ document.getElementById("allergies").addEventListener("input", () => {
       try {
         const res = await fetch("/api/analyze", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ patient, meds, events, labs, newItem, historyNotes }) });
         const data = await res.json();
-        resultBox.textContent = `${instantHeader}${data.result || data.error || "Unable to generate report."}`;
+        const combinedReport = `${instantHeader}${data.result || data.error || "Unable to generate report."}`;
+        resultBox.textContent = combinedReport;
+        if (res.ok && data.result) {
+          lastEnglishReport = combinedReport;
+          summaryCache = { ml: "", ar: "" };
+          showSummaryLangView("en");
+          document.getElementById("familySummaryStatus").textContent = "Ready — click മലയാളം or العربية above for a simple family summary.";
+        }
       } catch {
         resultBox.textContent = `${instantHeader}Network error. Please try again.`;
       }
     });
+// ---- Lab Results Trend Chart (pure SVG, zero external library) ----
+    let selectedTrendKey = "";
+    const TREND_PRESETS = [
+      { label: "HbA1c", re: /hba1c|a1c|glycated/i },
+      { label: "Creatinine", re: /creatinine/i },
+      { label: "Vitamin D", re: /vitamin\s*d|25[- ]?oh|vit\s*d/i },
+      { label: "Cholesterol", re: /cholesterol|ldl|hdl|triglyceride/i },
+      { label: "eGFR", re: /egfr|gfr/i },
+      { label: "Potassium", re: /potassium|\bk\+/i },
+    ];
 
+    function parseLabNumber(val) {
+      const m = String(val ?? "").replace(/,/g, "").match(/-?\d+(\.\d+)?/);
+      return m ? parseFloat(m[0]) : null;
+    }
+
+    function shortChartDate(dateStr) {
+      if (!dateStr) return "Undated";
+      const parts = dateStr.split("-");
+      if (parts.length !== 3) return dateStr;
+      const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+      return Number.isNaN(d.getTime())
+        ? dateStr
+        : d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "2-digit" });
+    }
+
+    function formatDelta(val) {
+      const rounded = Math.round(val * 100) / 100;
+      return rounded > 0 ? `+${rounded}` : `${rounded}`;
+    }
+
+    function labFlagColor(flag) {
+      if (flag === "High") return "#dc2626";
+      if (flag === "Low") return "#1d4ed8";
+      if (flag === "Normal") return "#15803d";
+      return "#0d9488";
+    }
+
+    function renderLabTrendChart() {
+      const selectEl = document.getElementById("trendTestSelect");
+      const chipsEl = document.getElementById("trendChips");
+      const areaEl = document.getElementById("trendChartArea");
+      const metaEl = document.getElementById("trendMeta");
+      if (!selectEl || !areaEl) return;
+
+      // Group numeric lab rows by normalized test name
+      const groups = new Map();
+      labs.forEach((l, idx) => {
+        const num = parseLabNumber(l.value);
+        if (num === null || !l.test) return;
+        const key = l.test.trim().toLowerCase();
+        const dateKey = l.report_date || (l.created_at ? String(l.created_at).slice(0, 10) : "");
+        if (!groups.has(key)) {
+          groups.set(key, { label: l.test.trim(), unit: l.unit || "", points: [] });
+        }
+        const g = groups.get(key);
+        if (!g.unit && l.unit) g.unit = l.unit;
+        g.points.push({
+          num,
+          raw: l.value,
+          unit: l.unit || g.unit || "",
+          flag: l.flag || "",
+          dateStr: dateKey,
+          sortKey: dateKey || `0000-00-00-${String(idx).padStart(4, "0")}`,
+        });
+      });
+
+      const entries = [...groups.entries()].map(([key, g]) => {
+        g.points.sort((a, b) => a.sortKey.localeCompare(b.sortKey));
+        return { key, ...g };
+      });
+
+      if (!entries.length) {
+        selectEl.innerHTML = '<option value="">No numeric labs yet</option>';
+        chipsEl.innerHTML = "";
+        areaEl.innerHTML = '<div style="padding:18px;text-align:center;color:#64748b;font-size:0.86rem;">Add numeric lab results above (e.g., HbA1c, Creatinine, Vitamin D, Cholesterol) to view trend graphs over time.</div>';
+        metaEl.textContent = "";
+        return;
+      }
+
+      // Pick default test: keep current if valid, else one with most points, else first preset match
+      if (!selectedTrendKey || !groups.has(selectedTrendKey)) {
+        const multi = [...entries].sort((a, b) => b.points.length - a.points.length);
+        selectedTrendKey = multi[0].key;
+      }
+
+      selectEl.innerHTML = entries
+        .map((e) => `<option value="${escHtml(e.key)}" ${e.key === selectedTrendKey ? "selected" : ""}>${escHtml(e.label)} (${e.points.length})</option>`)
+        .join("");
+
+      // Quick preset chips
+      chipsEl.innerHTML = TREND_PRESETS.map((p) => {
+        const match = entries.find((e) => p.re.test(e.label));
+        const isActive = match && match.key === selectedTrendKey;
+        return `<button type="button" class="trend-chip ${isActive ? "active" : ""}" data-key="${match ? escHtml(match.key) : ""}" ${match ? "" : "disabled"}>${escHtml(p.label)}</button>`;
+      }).join("");
+
+      const active = groups.get(selectedTrendKey);
+      const pts = active.points;
+      const unitLabel = active.unit ? ` ${active.unit}` : "";
+
+      const W = 680;
+      const H = 220;
+      const padL = 52;
+      const padR = 28;
+      const padT = 26;
+      const padB = 40;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+
+      const vals = pts.map((p) => p.num);
+      let minVal = Math.min(...vals);
+      let maxVal = Math.max(...vals);
+      const span = maxVal - minVal;
+      const padVal = span === 0 ? Math.max(Math.abs(maxVal) * 0.2, 1) : span * 0.2;
+      minVal = Math.max(0, minVal - padVal);
+      maxVal = maxVal + padVal;
+      if (maxVal === minVal) maxVal = minVal + 1;
+
+      const xAt = (i) => (pts.length === 1 ? padL + plotW / 2 : padL + (i / (pts.length - 1)) * plotW);
+      const yAt = (v) => padT + plotH - ((v - minVal) / (maxVal - minVal)) * plotH;
+
+      const midVal = (minVal + maxVal) / 2;
+      const gridLevels = [maxVal, midVal, minVal];
+      const gridSvg = gridLevels
+        .map((gv) => {
+          const gy = yAt(gv).toFixed(1);
+          const lbl = Number.isInteger(gv) ? gv : Math.round(gv * 100) / 100;
+          return `<line x1="${padL}" y1="${gy}" x2="${W - padR}" y2="${gy}" stroke="#e2e8f0" stroke-dasharray="4 4" />
+                  <text x="${padL - 8}" y="${Number(gy) + 4}" text-anchor="end" font-size="11" fill="#64748b">${lbl}</text>`;
+        })
+        .join("");
+
+      const coords = pts.map((p, i) => ({ x: xAt(i), y: yAt(p.num), ...p }));
+      const linePath = coords.map((c, i) => `${i === 0 ? "M" : "L"}${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(" ");
+      const areaPath = pts.length >= 2
+        ? `${linePath} L${coords[coords.length - 1].x.toFixed(1)},${(padT + plotH).toFixed(1)} L${coords[0].x.toFixed(1)},${(padT + plotH).toFixed(1)} Z`
+        : "";
+
+      const stepTick = Math.max(1, Math.ceil(coords.length / 6));
+      const dotsSvg = coords
+        .map((c, i) => {
+          const col = labFlagColor(c.flag);
+          const showDate = i === 0 || i === coords.length - 1 || i % stepTick === 0;
+          const dateTxt = showDate ? shortChartDate(c.dateStr) : "";
+          const tip = `${active.label}: ${c.raw}${c.unit ? " " + c.unit : ""}${c.flag ? " (" + c.flag + ")" : ""} — ${c.dateStr || "No date"}`;
+          return `
+            <g>
+              <title>${escHtml(tip)}</title>
+              <circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="5.5" fill="${col}" stroke="#fff" stroke-width="2" />
+              <text x="${c.x.toFixed(1)}" y="${(c.y - 10).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">${escHtml(String(c.num))}</text>
+              ${dateTxt ? `<text x="${c.x.toFixed(1)}" y="${H - 14}" text-anchor="middle" font-size="10.5" fill="#64748b">${escHtml(dateTxt)}</text>` : ""}
+            </g>
+          `;
+        })
+        .join("");
+
+      areaEl.innerHTML = `
+        <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;" role="img" aria-label="${escHtml(active.label)} trend chart">
+          <defs>
+            <linearGradient id="medsafeTrendFill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#0d9488" stop-opacity="0.22" />
+              <stop offset="100%" stop-color="#0d9488" stop-opacity="0.01" />
+            </linearGradient>
+          </defs>
+          ${gridSvg}
+          ${areaPath ? `<path d="${areaPath}" fill="url(#medsafeTrendFill)" />` : ""}
+          ${pts.length >= 2 ? `<path d="${linePath}" fill="none" stroke="#0d9488" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />` : ""}
+          ${dotsSvg}
+        </svg>
+      `;
+
+      const latest = pts[pts.length - 1];
+      if (pts.length >= 2) {
+        const prev = pts[pts.length - 2];
+        const diff = latest.num - prev.num;
+        const trendWord = diff > 0 ? "↑ Rising" : diff < 0 ? "↓ Falling" : "→ Stable";
+        const flagBadge = latest.flag ? ` (${latest.flag})` : "";
+        metaEl.innerHTML = `<span><strong>${escHtml(active.label)}</strong> latest: <strong>${escHtml(latest.raw)}${escHtml(unitLabel)}${escHtml(flagBadge)}</strong></span><span>${trendWord} (${formatDelta(diff)}${escHtml(unitLabel)} vs previous)</span>`;
+      } else {
+        metaEl.innerHTML = `<span><strong>${escHtml(active.label)}</strong>: ${escHtml(latest.raw)}${escHtml(unitLabel)}</span><span>Add 1 more dated report to plot a trend line.</span>`;
+      }
+    }
+
+    document.getElementById("trendTestSelect").addEventListener("change", (e) => {
+      selectedTrendKey = e.target.value;
+      renderLabTrendChart();
+    });
+    document.getElementById("trendChips").addEventListener("click", (e) => {
+      const btn = e.target.closest(".trend-chip");
+      if (!btn || !btn.dataset.key) return;
+      selectedTrendKey = btn.dataset.key;
+      renderLabTrendChart();
+    });
+
+    // ---- Simple Malayalam / Arabic Summary Switcher ----
+    let lastEnglishReport = "";
+    let summaryCache = { ml: "", ar: "" };
+
+    function setActiveLangBtn(lang) {
+      document.getElementById("langEnBtn").classList.toggle("active", lang === "en");
+      document.getElementById("langMlBtn").classList.toggle("active", lang === "ml");
+      document.getElementById("langArBtn").classList.toggle("active", lang === "ar");
+    }
+
+    function showSummaryLangView(lang) {
+      const familyBox = document.getElementById("familySummaryBox");
+      setActiveLangBtn(lang);
+      if (lang === "en") {
+        resultBox.style.display = "block";
+        familyBox.style.display = "none";
+      } else {
+        resultBox.style.display = "none";
+        familyBox.style.display = "block";
+        familyBox.setAttribute("dir", lang === "ar" ? "rtl" : "ltr");
+      }
+    }
+
+    async function loadFamilySummary(lang) {
+      const statusEl = document.getElementById("familySummaryStatus");
+      const familyBox = document.getElementById("familySummaryBox");
+      statusEl.classList.remove("error-text");
+
+      if (!lastEnglishReport) {
+        statusEl.classList.add("error-text");
+        statusEl.textContent = "Please click 'Run Safety Check' first to generate the English report.";
+        return;
+      }
+
+      if (summaryCache[lang]) {
+        familyBox.textContent = summaryCache[lang];
+        showSummaryLangView(lang);
+        statusEl.textContent = lang === "ml" ? "Showing Simple Malayalam summary." : "Showing Arabic summary (RTL).";
+        return;
+      }
+
+      showSummaryLangView(lang);
+      familyBox.textContent = lang === "ml" ? "Creating simple Malayalam summary..." : "Creating Arabic summary...";
+      statusEl.textContent = "";
+
+      try {
+        const res = await fetch("/api/translate-summary", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ reportText: lastEnglishReport, language: lang }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          statusEl.classList.add("error-text");
+          statusEl.textContent = data.error || "Unable to create summary.";
+          familyBox.textContent = "";
+          return;
+        }
+        summaryCache[lang] = data.summary || "No summary generated.";
+        familyBox.textContent = summaryCache[lang];
+        statusEl.textContent = lang === "ml" ? "Simple Malayalam summary ready." : "Arabic summary ready.";
+      } catch {
+        statusEl.classList.add("error-text");
+        statusEl.textContent = "Network error while creating summary. Please try again.";
+      }
+    }
+
+    document.getElementById("langEnBtn").addEventListener("click", () => {
+      document.getElementById("familySummaryStatus").textContent = "";
+      showSummaryLangView("en");
+    });
+    document.getElementById("langMlBtn").addEventListener("click", () => loadFamilySummary("ml"));
+    document.getElementById("langArBtn").addEventListener("click", () => loadFamilySummary("ar"));
     document.getElementById("printBtn").addEventListener("click", () => window.print());
 
     // Initialize Supabase from backend config
