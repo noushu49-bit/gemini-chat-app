@@ -4714,8 +4714,20 @@ document.getElementById("allergies").addEventListener("input", () => {
     });
     // ---- Helper: Authenticated API Fetch ----
     async function authFetch(url, options = {}) {
-      const { data: { session } } = await supabaseClient.auth.getSession();
-      const token = session?.access_token;
+      const client =
+        typeof supabaseClient !== "undefined"
+          ? supabaseClient
+          : typeof sb !== "undefined"
+          ? sb
+          : typeof supabase !== "undefined" && supabase?.auth
+          ? supabase
+          : null;
+
+      let token = null;
+      if (client?.auth) {
+        const { data } = await client.auth.getSession();
+        token = data?.session?.access_token || null;
+      }
 
       const headers = {
         "Content-Type": "application/json",
@@ -4727,6 +4739,7 @@ document.getElementById("allergies").addEventListener("input", () => {
 
       return fetch(url, { ...options, headers });
     }
+    }
     document.getElementById("printBtn").addEventListener("click", () => window.print());
 
     // Initialize Supabase from backend config
@@ -4735,7 +4748,7 @@ document.getElementById("allergies").addEventListener("input", () => {
         document.getElementById("authStatus").textContent = "Supabase library failed to load. Check internet connection or script URL.";
         return;
       }
-      const cfg = await (await authFetch("/api/config")).json();
+      const cfg = await (await fetch("/api/config")).json();
       doctorShareEnabled = Boolean(cfg.doctorShareEnabled);
       sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
 
