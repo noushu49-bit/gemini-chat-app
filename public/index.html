@@ -847,6 +847,32 @@
       border-right: 4px solid var(--accent);
       text-align: right;
     }
+    /* Medicine Box / Bottle Scanner */
+    .scan-box {
+      background: var(--surface-soft);
+      border: 1.5px dashed var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      margin-bottom: 16px;
+    }
+    .scan-box-title {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--primary-deeper);
+      margin-bottom: 8px;
+    }
+    .scan-result-card {
+      display: none;
+      margin-top: 10px;
+      padding: 11px 13px;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--primary);
+      border-radius: var(--radius-sm);
+      font-size: 0.82rem;
+      line-height: 1.5;
+      color: #1e293b;
+    }
     @media (max-width: 780px) {
       .auth-split { grid-template-columns: 1fr; }
       .auth-hero { padding: 28px 24px; }
@@ -1050,6 +1076,25 @@
           <div class="sec-icon">1</div>
           <h2>Current Chronic Medications, Vitamins &amp; Supplements</h2>
         </div>
+      </div>
+      <div class="scan-box no-print">
+        <div class="scan-box-title">Scan Tablet Box / Vitamin Bottle (No prescription needed)</div>
+        <div class="grid" style="margin-bottom:8px;">
+          <div>
+            <label for="boxFrontFile">Front Photo (Brand Name)</label>
+            <input id="boxFrontFile" type="file" accept="image/*" />
+          </div>
+          <div>
+            <label for="boxBackFile">Back / Ingredients Photo (Optional)</label>
+            <input id="boxBackFile" type="file" accept="image/*" />
+          </div>
+          <div style="display:flex;align-items:flex-end;gap:8px;">
+            <button id="scanBoxBtn" type="button" style="flex:1;">Scan Label &amp; Auto-Fill</button>
+            <button id="clearBoxScanBtn" type="button" class="secondary">Clear</button>
+          </div>
+        </div>
+        <div id="boxScanStatus" class="status" style="margin-top:4px;"></div>
+        <div id="boxScanResult" class="scan-result-card"></div>
       </div>
       <div class="grid no-print">
         <div class="autocomplete-wrap" style="grid-column: span 2 / auto;">
@@ -2643,6 +2688,8 @@ checkAllergyMatches(withTag, profiles, addAlert);
       medNameInput.value = "";
       medSaltHint.textContent = "";
       medPreviewAlerts.innerHTML = "";
+      const boxCard = document.getElementById("boxScanResult");
+      if (boxCard) { boxCard.style.display = "none"; boxCard.innerHTML = ""; }
       medDoseInput.value = "";
       document.getElementById("medFreq").value = "";
       document.getElementById("medType").value = "Prescription";
@@ -3669,6 +3716,169 @@ document.getElementById("allergies").addEventListener("input", () => {
         if (!e.target.closest("#labTest") && !e.target.closest("#labTestSuggestions")) hideBox();
       });
     })();
+    // ---- Tablet Box / Vitamin Bottle Label Scanner ----
+    function resizeImageToPayload(file, maxDim = 1400, quality = 0.82) {
+      return new Promise((resolve) => {
+        if (!file.type || !file.type.startsWith("image/")) {
+          fileToBase64(file)
+            .then((b64) => resolve({ base64Data: b64, mimeType: file.type || "image/jpeg" }))
+            .catch(() => resolve(null));
+          return;
+        }
+        const img = new Image();
+        const url = URL.createObjectURL(file);
+        img.onload = () => {
+          URL.revokeObjectURL(url);
+          let w = img.width;
+          let h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w >= h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+            else { w = Math.round((w * maxDim) / h); h = maxDim; }
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, w, h);
+          const dataUrl = canvas.toDataURL("image/jpeg", quality);
+          resolve({ base64Data: dataUrl.split(",")[1], mimeType: "image/jpeg" });
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(url);
+          fileToBase64(file)
+            .then((b64) => resolve({ base64Data: b64, mimeType: file.type || "image/jpeg" }))
+            .catch(() => resolve(null));
+        };
+        img.src = url;
+      });
+    }
+
+    document.getElementById("clearBoxScanBtn")?.addEventListener("click", () => {
+      document.getElementById("boxFrontFile").value = "";
+      document.getElementById("boxBackFile").value = "";
+      const st = document.getElementById("boxScanStatus");
+      st.classList.remove("error-text");
+      st.textContent = "";
+      const card = document.getElementById("boxScanResult");
+      card.style.display = "none";
+      card.innerHTML = "";
+    });
+
+    document.getElementById("scanBoxBtn")?.addEventListener("click", async () => {
+      const frontFile = document.getElementById("boxFrontFile").files[0];
+      const backFile = document.getElementById("boxBackFile").files[0];
+      const statusEl = document.getElementById("boxScanStatus");
+      const cardEl = document.getElementById("boxScanResult");
+      statusEl.classList.remove("error-text");
+      cardEl.style.display = "none";
+      cardEl.innerHTML = "";
+
+      if (!frontFile && !backFile) {
+        statusEl.classList.add("error-text");
+        statusEl.textContent = "Please choose a photo of the tablet box or vitamin bottle first.";
+        return;
+      }
+
+      statusEl.textContent = "Compressing & reading label...";
+      try {
+        const files = [frontFile, backFile].filter(Boolean);
+        const images = (await Promise.all(files.map((f) => resizeImageToPayload(f)))).filter(Boolean);
+        if (!images.length) {
+          statusEl.classList.add("error-text");
+          statusEl.textContent = "Could not read selected image file.";
+          return;
+        }
+
+        const res = await fetch("/api/scan-medicine-box", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ images }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          statusEl.classList.add("error-text");
+          statusEl.textContent = data.error || "Could not scan label.";
+          return;
+        }
+
+        const ex = data.extracted || {};
+        const preset = lookupPresetForName(ex.name);
+        let fillName = ex.name || ex.activeIngredients;
+        // For brands not in our UAE preset list, append top 3 actives so saved rows still trigger overlap/allergy checks
+        if (!preset && ex.name && ex.activeIngredients) {
+          const shortActives = ex.activeIngredients
+            .split(/[,;]/)
+            .map((s) => s.trim())
+            .filter(Boolean)
+            .slice(0, 3)
+            .join(", ");
+          const firstWord = shortActives.toLowerCase().split(" ")[0];
+          if (shortActives && firstWord && !ex.name.toLowerCase().includes(firstWord)) {
+            fillName = `${ex.name} (${shortActives})`;
+          }
+        }
+
+        medNameInput.value = fillName;
+        if (ex.dose) medDoseInput.value = ex.dose;
+        if (ex.suggestedFreq) document.getElementById("medFreq").value = ex.suggestedFreq;
+        if (ex.type) document.getElementById("medType").value = ex.type;
+        if (document.getElementById("medStatus").value === "Stopped") {
+          document.getElementById("medStatus").value = "Active";
+          syncStoppedDateField();
+        }
+        medSaltHint.textContent = ex.activeIngredients
+          ? `Scanned active ingredients: ${ex.activeIngredients}`
+          : preset
+          ? `Active ingredient: ${preset.salt} • ${preset.category}`
+          : "";
+
+        // Instant allergy & overlap check including scanned active ingredients (even if unlisted brand)
+        const activePool = meds.filter(
+          (m) => isMedActive(m) && !(editingMedId !== null && String(m.id) === String(editingMedId))
+        );
+        const pendingItem = {
+          name: fillName,
+          dose: `${ex.dose || ""} ${ex.activeIngredients || ""}`.trim(),
+          isPending: true,
+        };
+        const hits = evaluateSafetyAlerts([...activePool, pendingItem], labs, true);
+        medPreviewAlerts.innerHTML = hits.length
+          ? hits
+              .slice(0, 5)
+              .map((a) => {
+                const prefix = a.severity === "high" ? "⚠ High:" : a.severity === "warn" ? "⚡ Caution:" : "ℹ Note:";
+                const others = a.itemNames.filter((n) => n !== fillName);
+                const withTxt = others.length ? ` (with ${others.map(escHtml).join(", ")})` : "";
+                return `<div class="preview-alert-chip ${a.severity}"><strong>${prefix} ${escHtml(a.title)}</strong>${withTxt}</div>`;
+              })
+              .join("")
+          : "";
+
+        const confCls = ex.confidence === "High" ? "pill pill-normal" : ex.confidence === "Low" ? "pill pill-high" : "pill pill-warn";
+        const warnLine = ex.labelWarnings
+          ? `<div style="margin-top:4px;color:#92400e;"><strong>Label Caution:</strong> ${escHtml(ex.labelWarnings)}</div>`
+          : "";
+        cardEl.innerHTML = `
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+            <strong>${escHtml(ex.name || "Scanned Item")}</strong>
+            <span class="${typeBadgeClass(ex.type)}">${escHtml(shortTypeLabel(ex.type))}</span>
+            <span class="${confCls}">Read confidence: ${escHtml(ex.confidence)}</span>
+          </div>
+          <div><strong>Active Ingredients:</strong> ${escHtml(ex.activeIngredients || "Not clearly visible — check back label")}</div>
+          ${ex.manufacturer ? `<div><strong>Manufacturer:</strong> ${escHtml(ex.manufacturer)}</div>` : ""}
+          ${warnLine}
+          <div style="margin-top:6px;color:#475569;font-size:0.78rem;">Auto-filled below. Verify against the physical box/label or a pharmacist before clicking <strong>+ Add Item</strong>.</div>
+        `;
+        cardEl.style.display = "block";
+        statusEl.textContent = hits.length
+          ? `Label scanned — ${hits.length} instant alert(s) found below before adding.`
+          : "Label scanned & auto-filled below! Please verify details.";
+      } catch (err) {
+        console.error("Box scan error:", err);
+        statusEl.classList.add("error-text");
+        statusEl.textContent = `Scan failed: ${err.message || "Network error"}`;
+      }
+    });
     document.getElementById("printBtn").addEventListener("click", () => window.print());
 
     // Initialize Supabase from backend config

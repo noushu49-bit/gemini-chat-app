@@ -449,6 +449,90 @@ ${String(reportText).slice(0, 12000)}
     });
   }
 });
+// 5. Scan Medicine Box / Vitamin Bottle Label (Front + optional Back ingredients photo)
+app.post("/api/scan-medicine-box", async (req, res) => {
+  try {
+    const { images, base64Data, mimeType } = req.body || {};
+    const rawList = Array.isArray(images) && images.length
+      ? images
+      : base64Data
+      ? [{ base64Data, mimeType }]
+      : [];
+
+    const validImages = rawList
+      .filter((img) => img && img.base64Data)
+      .slice(0, 2)
+      .map((img) => ({
+        inlineData: {
+          data: String(img.base64Data),
+          mimeType: String(img.mimeType || "image/jpeg"),
+        },
+      }));
+
+    if (!validImages.length) {
+      return res.status(400).json({ error: "Please select at least one clear photo of the medicine box or vitamin bottle." });
+    }
+
+    const prompt = `
+You are reading photo(s) of a medicine box, blister strip, or vitamin/dietary supplement bottle (front and/or back label).
+Extract ONLY what is clearly visible on the label. Do NOT guess or invent ingredients, strengths, or dosing instructions.
+Return ONLY valid JSON with this exact structure:
+{
+  "name": "",
+  "activeIngredients": "",
+  "dose": "",
+  "suggestedFreq": "",
+  "type": "OTC",
+  "manufacturer": "",
+  "labelWarnings": "",
+  "confidence": "High"
+}
+Rules:
+- "name": Exact brand/product name (e.g., "Panadol Extra", "Sunshine Nutrition Vitamin D3"). If unreadable or not a medicine/supplement, return "".
+- "activeIngredients": Concise comma-separated active ingredients with strength if printed (e.g., "Paracetamol 500 mg, Caffeine 65 mg" or "Cholecalciferol (Vitamin D3) 5000 IU, Vitamin K2 100 mcg"). For a long multivitamin list, summarize the top key actives plus "Multivitamin & Minerals".
+- "dose": Strength per tablet/capsule/serving if visible (e.g., "500 mg", "1000 IU / softgel", "5 ml").
+- "suggestedFreq": Fill ONLY if explicitly printed on the box/label (e.g., "1 tablet daily with food"), otherwise "".
+- "type": Must be strictly one of "Prescription", "OTC", "Vitamin", or "Supplement/Herbal".
+- "labelWarnings": Short summary of any key printed caution (e.g., "Contains paracetamol", "Do not exceed 4 doses in 24h"), or "".
+- "confidence": "High", "Medium", or "Low".
+`;
+
+    const response = await generateWithFallback(
+      [...validImages, prompt],
+      { responseMimeType: "application/json" }
+    );
+
+    const parsed = safeParseJsonObject(response.text);
+    const allowedTypes = new Set(["Prescription", "OTC", "Vitamin", "Supplement/Herbal"]);
+    const rawType = String(parsed.type || "").trim();
+    const allowedConf = new Set(["High", "Medium", "Low"]);
+    const rawConf = String(parsed.confidence || "Medium").trim();
+
+    const normalized = {
+      name: String(parsed.name || parsed.brandName || "").trim(),
+      activeIngredients: String(parsed.activeIngredients || parsed.ingredients || "").trim(),
+      dose: String(parsed.dose || parsed.strength || "").trim(),
+      suggestedFreq: String(parsed.suggestedFreq || parsed.frequency || "").trim(),
+      type: allowedTypes.has(rawType) ? rawType : "OTC",
+      manufacturer: String(parsed.manufacturer || "").trim(),
+      labelWarnings: String(parsed.labelWarnings || parsed.warnings || "").trim(),
+      confidence: allowedConf.has(rawConf) ? rawConf : "Medium",
+    };
+
+    if (!normalized.name && !normalized.activeIngredients) {
+      return res.status(422).json({
+        error: "Could not clearly read a medicine or supplement label. Try a brighter, closer photo of both front and ingredients side.",
+      });
+    }
+
+    res.json({ extracted: normalized });
+  } catch (err) {
+    console.error("Medicine box scan error:", err);
+    res.status(500).json({
+      error: `Label scan error: ${err?.message || "Unknown server error"}`,
+    });
+  }
+});
 app.listen(port, () => {
   console.log(`Server running on port ${port}`);
 });
