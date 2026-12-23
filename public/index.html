@@ -1116,7 +1116,12 @@
       <div id="labStatus" class="status no-print"></div>
 
       <div class="grid no-print">
-        <div><label for="labTest">Test Name</label><input id="labTest" placeholder="e.g., Creatinine, HbA1c, Vitamin D" /></div>
+        <div class="autocomplete-wrap">
+          <label for="labTest">Test Name (search name, short form, or category)</label>
+          <input id="labTest" autocomplete="off" placeholder="Type letter (H, C, V, T, S) or HbA1c, SGPT..." />
+          <div id="labTestSuggestions" class="suggestions" style="display:none;"></div>
+          <div id="labTestHint" class="salt-hint"></div>
+        </div>
         <div><label for="labValue">Value</label><input id="labValue" placeholder="e.g., 1.3" /></div>
         <div><label for="labUnit">Unit</label><input id="labUnit" placeholder="e.g., mg/dL, %, ng/mL" /></div>
         <div>
@@ -2652,6 +2657,8 @@ checkAllergyMatches(withTag, profiles, addAlert);
     function resetLabForm() {
       editingLabId = null;
       document.getElementById("labTest").value = "";
+      const labHintEl = document.getElementById("labTestHint");
+      if (labHintEl) labHintEl.textContent = "";
       document.getElementById("labValue").value = "";
       document.getElementById("labUnit").value = "";
       document.getElementById("labFlag").value = "";
@@ -3407,6 +3414,261 @@ document.getElementById("allergies").addEventListener("input", () => {
     });
     document.getElementById("langMlBtn").addEventListener("click", () => loadFamilySummary("ml"));
     document.getElementById("langArBtn").addEventListener("click", () => loadFamilySummary("ar"));
+    // ---- Lab Test Autocomplete (119 common chronic-care & routine tests) ----
+    const LAB_TESTS = [
+      // Diabetes & Blood Sugar
+      { name: "HbA1c", unit: "%", category: "Diabetes", aliases: "a1c hba1c glycated hemoglobin sugar average" },
+      { name: "Fasting Blood Sugar (FBS)", unit: "mg/dL", category: "Diabetes", aliases: "fbs fbg fasting glucose blood sugar" },
+      { name: "Postprandial Blood Sugar (PPBS)", unit: "mg/dL", category: "Diabetes", aliases: "ppbs ppbg after meal glucose sugar" },
+      { name: "Random Blood Sugar (RBS)", unit: "mg/dL", category: "Diabetes", aliases: "rbs random glucose blood sugar" },
+      { name: "Fasting Insulin", unit: "µIU/mL", category: "Diabetes", aliases: "insulin fasting resistance" },
+      { name: "HOMA-IR", unit: "", category: "Diabetes", aliases: "homa insulin resistance" },
+      { name: "C-Peptide", unit: "ng/mL", category: "Diabetes", aliases: "c peptide beta cell insulin" },
+      { name: "Fructosamine", unit: "µmol/L", category: "Diabetes", aliases: "fructosamine sugar average" },
+      { name: "Urine Microalbumin", unit: "mg/L", category: "Diabetes / Kidney", aliases: "microalbumin urine albumin" },
+      { name: "Urine ACR (Albumin/Creatinine Ratio)", unit: "mg/g", category: "Diabetes / Kidney", aliases: "acr uacr albumin creatinine ratio urine" },
+
+      // Kidney Function (RFT / Renal)
+      { name: "Creatinine (Serum)", unit: "mg/dL", category: "Kidney (RFT)", aliases: "creatinine rft kft kidney renal" },
+      { name: "eGFR", unit: "mL/min/1.73m²", category: "Kidney (RFT)", aliases: "egfr gfr kidney function renal" },
+      { name: "BUN (Blood Urea Nitrogen)", unit: "mg/dL", category: "Kidney (RFT)", aliases: "bun urea nitrogen kidney rft" },
+      { name: "Urea (Serum)", unit: "mg/dL", category: "Kidney (RFT)", aliases: "urea rft kft kidney" },
+      { name: "Uric Acid", unit: "mg/dL", category: "Kidney / Gout", aliases: "uric acid gout joint rft" },
+      { name: "Sodium (Na+)", unit: "mmol/L", category: "Electrolytes / Kidney", aliases: "sodium na electrolytes" },
+      { name: "Potassium (K+)", unit: "mmol/L", category: "Electrolytes / Kidney", aliases: "potassium k electrolytes" },
+      { name: "Chloride (Cl-)", unit: "mmol/L", category: "Electrolytes / Kidney", aliases: "chloride cl electrolytes" },
+      { name: "Bicarbonate (HCO3-)", unit: "mmol/L", category: "Electrolytes / Kidney", aliases: "bicarbonate hco3 co2 electrolytes" },
+      { name: "Cystatin C", unit: "mg/L", category: "Kidney (RFT)", aliases: "cystatin kidney renal gfr" },
+
+      // Liver Function (LFT)
+      { name: "ALT (SGPT)", unit: "U/L", category: "Liver (LFT)", aliases: "alt sgpt liver lft enzyme" },
+      { name: "AST (SGOT)", unit: "U/L", category: "Liver (LFT)", aliases: "ast sgot liver lft enzyme" },
+      { name: "ALP (Alkaline Phosphatase)", unit: "U/L", category: "Liver (LFT)", aliases: "alp alkaline phosphatase liver bone" },
+      { name: "GGT", unit: "U/L", category: "Liver (LFT)", aliases: "ggt gamma gt liver lft" },
+      { name: "Total Bilirubin", unit: "mg/dL", category: "Liver (LFT)", aliases: "bilirubin total jaundice lft" },
+      { name: "Direct Bilirubin", unit: "mg/dL", category: "Liver (LFT)", aliases: "bilirubin direct conjugated lft" },
+      { name: "Indirect Bilirubin", unit: "mg/dL", category: "Liver (LFT)", aliases: "bilirubin indirect unconjugated lft" },
+      { name: "Total Protein", unit: "g/dL", category: "Liver (LFT)", aliases: "protein total lft" },
+      { name: "Albumin (Serum)", unit: "g/dL", category: "Liver (LFT)", aliases: "albumin serum lft" },
+      { name: "Globulin", unit: "g/dL", category: "Liver (LFT)", aliases: "globulin lft" },
+      { name: "A/G Ratio", unit: "", category: "Liver (LFT)", aliases: "ag ratio albumin globulin" },
+
+      // Lipid Profile (Cholesterol)
+      { name: "Total Cholesterol", unit: "mg/dL", category: "Lipid / Cholesterol", aliases: "cholesterol total lipid" },
+      { name: "LDL Cholesterol", unit: "mg/dL", category: "Lipid / Cholesterol", aliases: "ldl bad cholesterol lipid" },
+      { name: "HDL Cholesterol", unit: "mg/dL", category: "Lipid / Cholesterol", aliases: "hdl good cholesterol lipid" },
+      { name: "Triglycerides", unit: "mg/dL", category: "Lipid / Cholesterol", aliases: "triglycerides tg lipid cholesterol" },
+      { name: "Non-HDL Cholesterol", unit: "mg/dL", category: "Lipid / Cholesterol", aliases: "non hdl cholesterol lipid" },
+      { name: "VLDL Cholesterol", unit: "mg/dL", category: "Lipid / Cholesterol", aliases: "vldl cholesterol lipid" },
+      { name: "Apolipoprotein B (ApoB)", unit: "mg/dL", category: "Lipid / Heart", aliases: "apob apolipoprotein cholesterol cardiac" },
+      { name: "Lipoprotein(a)", unit: "mg/dL", category: "Lipid / Heart", aliases: "lpa lipoprotein a cardiac" },
+
+      // Thyroid Profile (TFT)
+      { name: "TSH", unit: "mIU/L", category: "Thyroid (TFT)", aliases: "tsh thyroid tft" },
+      { name: "Free T4 (FT4)", unit: "ng/dL", category: "Thyroid (TFT)", aliases: "ft4 free t4 thyroxine thyroid tft" },
+      { name: "Free T3 (FT3)", unit: "pg/mL", category: "Thyroid (TFT)", aliases: "ft3 free t3 thyroid tft" },
+      { name: "Total T4", unit: "µg/dL", category: "Thyroid (TFT)", aliases: "t4 total thyroid tft" },
+      { name: "Total T3", unit: "ng/dL", category: "Thyroid (TFT)", aliases: "t3 total thyroid tft" },
+      { name: "Anti-TPO Antibody", unit: "IU/mL", category: "Thyroid (TFT)", aliases: "tpo anti tpo thyroid hashimoto" },
+      { name: "Anti-Thyroglobulin (Anti-TG)", unit: "IU/mL", category: "Thyroid (TFT)", aliases: "anti tg thyroglobulin thyroid" },
+
+      // Complete Blood Count (CBC)
+      { name: "Hemoglobin (Hb)", unit: "g/dL", category: "CBC / Blood", aliases: "hb hgb hemoglobin haemoglobin anemia cbc" },
+      { name: "WBC (Total Leukocyte Count)", unit: "×10³/µL", category: "CBC / Blood", aliases: "wbc tlc white blood cell infection cbc" },
+      { name: "Platelet Count", unit: "×10³/µL", category: "CBC / Blood", aliases: "platelet plt cbc" },
+      { name: "RBC Count", unit: "×10⁶/µL", category: "CBC / Blood", aliases: "rbc red blood cell cbc" },
+      { name: "Hematocrit (PCV)", unit: "%", category: "CBC / Blood", aliases: "pcv hct hematocrit cbc" },
+      { name: "MCV", unit: "fL", category: "CBC / Blood", aliases: "mcv cbc anemia" },
+      { name: "MCH", unit: "pg", category: "CBC / Blood", aliases: "mch cbc" },
+      { name: "MCHC", unit: "g/dL", category: "CBC / Blood", aliases: "mchc cbc" },
+      { name: "RDW", unit: "%", category: "CBC / Blood", aliases: "rdw cbc" },
+      { name: "Neutrophils", unit: "%", category: "CBC / Blood", aliases: "neutrophils diff cbc" },
+      { name: "Lymphocytes", unit: "%", category: "CBC / Blood", aliases: "lymphocytes diff cbc" },
+      { name: "Eosinophils", unit: "%", category: "CBC / Blood", aliases: "eosinophils allergy diff cbc" },
+      { name: "Monocytes", unit: "%", category: "CBC / Blood", aliases: "monocytes diff cbc" },
+      { name: "Basophils", unit: "%", category: "CBC / Blood", aliases: "basophils diff cbc" },
+      { name: "ESR", unit: "mm/hr", category: "Inflammation / CBC", aliases: "esr sedimentation rate inflammation" },
+      { name: "Reticulocyte Count", unit: "%", category: "CBC / Blood", aliases: "reticulocyte anemia cbc" },
+
+      // Vitamins, Iron & Minerals
+      { name: "Vitamin D (25-OH)", unit: "ng/mL", category: "Vitamin", aliases: "vit d vitamin d3 25 oh cholecalciferol" },
+      { name: "Vitamin B12", unit: "pg/mL", category: "Vitamin", aliases: "vit b12 b12 cobalamin nerve" },
+      { name: "Folate (Folic Acid)", unit: "ng/mL", category: "Vitamin", aliases: "folate folic acid b9" },
+      { name: "Serum Iron", unit: "µg/dL", category: "Iron / Anemia", aliases: "iron serum fe anemia" },
+      { name: "Ferritin", unit: "ng/mL", category: "Iron / Anemia", aliases: "ferritin iron store anemia hair" },
+      { name: "TIBC", unit: "µg/dL", category: "Iron / Anemia", aliases: "tibc iron binding anemia" },
+      { name: "Transferrin Saturation (TSAT)", unit: "%", category: "Iron / Anemia", aliases: "tsat transferrin saturation iron" },
+      { name: "Calcium (Serum)", unit: "mg/dL", category: "Mineral / Bone", aliases: "calcium ca bone mineral" },
+      { name: "Ionized Calcium", unit: "mmol/L", category: "Mineral / Bone", aliases: "ionized calcium ca" },
+      { name: "Magnesium", unit: "mg/dL", category: "Mineral", aliases: "magnesium mg mineral" },
+      { name: "Phosphorus", unit: "mg/dL", category: "Mineral / Bone", aliases: "phosphorus phosphate p mineral" },
+      { name: "Zinc", unit: "µg/dL", category: "Mineral", aliases: "zinc zn mineral" },
+      { name: "Copper", unit: "µg/dL", category: "Mineral", aliases: "copper cu mineral" },
+
+      // Heart, Clotting & Inflammation
+      { name: "hs-CRP", unit: "mg/L", category: "Heart / Inflammation", aliases: "hs crp hscrp high sensitivity crp cardiac" },
+      { name: "CRP (C-Reactive Protein)", unit: "mg/L", category: "Inflammation", aliases: "crp c reactive protein infection" },
+      { name: "Homocysteine", unit: "µmol/L", category: "Heart / Vitamin", aliases: "homocysteine cardiac b12" },
+      { name: "INR", unit: "", category: "Clotting", aliases: "inr warfarin clotting coagulation" },
+      { name: "PT (Prothrombin Time)", unit: "sec", category: "Clotting", aliases: "pt prothrombin time clotting" },
+      { name: "aPTT", unit: "sec", category: "Clotting", aliases: "aptt ptt clotting coagulation" },
+      { name: "D-Dimer", unit: "µg/mL", category: "Clotting", aliases: "d dimer clot dvt pe" },
+      { name: "Fibrinogen", unit: "mg/dL", category: "Clotting", aliases: "fibrinogen clotting" },
+      { name: "NT-proBNP", unit: "pg/mL", category: "Heart", aliases: "nt probnp bnp heart failure cardiac" },
+      { name: "Troponin I", unit: "ng/mL", category: "Heart", aliases: "troponin i trop cardiac" },
+      { name: "Troponin T", unit: "ng/L", category: "Heart", aliases: "troponin t trop cardiac" },
+      { name: "CPK (Creatine Kinase)", unit: "U/L", category: "Muscle / Heart", aliases: "cpk ck creatine kinase statin muscle" },
+      { name: "LDH", unit: "U/L", category: "General / Cell", aliases: "ldh lactate dehydrogenase" },
+
+      // Hormones, Pancreas & Autoimmune
+      { name: "PSA (Total)", unit: "ng/mL", category: "Prostate / Men", aliases: "psa prostate screening" },
+      { name: "Free PSA", unit: "ng/mL", category: "Prostate / Men", aliases: "free psa prostate" },
+      { name: "Testosterone (Total)", unit: "ng/dL", category: "Hormone", aliases: "testosterone hormone men" },
+      { name: "Free Testosterone", unit: "pg/mL", category: "Hormone", aliases: "free testosterone hormone" },
+      { name: "Estradiol (E2)", unit: "pg/mL", category: "Hormone", aliases: "estradiol e2 estrogen hormone" },
+      { name: "Progesterone", unit: "ng/mL", category: "Hormone", aliases: "progesterone hormone" },
+      { name: "Prolactin", unit: "ng/mL", category: "Hormone", aliases: "prolactin hormone" },
+      { name: "FSH", unit: "mIU/mL", category: "Hormone", aliases: "fsh hormone fertility" },
+      { name: "LH", unit: "mIU/mL", category: "Hormone", aliases: "lh hormone fertility" },
+      { name: "AMH", unit: "ng/mL", category: "Hormone", aliases: "amh fertility ovarian" },
+      { name: "Cortisol (Morning)", unit: "µg/dL", category: "Hormone", aliases: "cortisol stress adrenal morning" },
+      { name: "DHEA-S", unit: "µg/dL", category: "Hormone", aliases: "dheas dhea adrenal hormone" },
+      { name: "SHBG", unit: "nmol/L", category: "Hormone", aliases: "shbg hormone" },
+      { name: "Beta-hCG", unit: "mIU/mL", category: "Hormone / Pregnancy", aliases: "hcg beta hcg pregnancy" },
+      { name: "Amylase", unit: "U/L", category: "Pancreas / GI", aliases: "amylase pancreas" },
+      { name: "Lipase", unit: "U/L", category: "Pancreas / GI", aliases: "lipase pancreas" },
+      { name: "IgE (Total)", unit: "IU/mL", category: "Allergy / Immune", aliases: "ige allergy total" },
+      { name: "ANA (Antinuclear Antibody)", unit: "", category: "Autoimmune", aliases: "ana autoimmune lupus" },
+      { name: "Rheumatoid Factor (RF)", unit: "IU/mL", category: "Autoimmune / Joint", aliases: "rf rheumatoid factor arthritis" },
+      { name: "Anti-CCP", unit: "U/mL", category: "Autoimmune / Joint", aliases: "anti ccp arthritis" },
+      { name: "Blood Group & Rh", unit: "", category: "Blood", aliases: "blood group rh typing abo" },
+
+      // Urine & Stool
+      { name: "Urine pH", unit: "", category: "Urine", aliases: "urine ph routine" },
+      { name: "Urine Specific Gravity", unit: "", category: "Urine", aliases: "urine specific gravity sg" },
+      { name: "Urine Protein", unit: "", category: "Urine", aliases: "urine protein albumin routine" },
+      { name: "Urine Glucose", unit: "", category: "Urine", aliases: "urine glucose sugar routine" },
+      { name: "Urine Ketones", unit: "", category: "Urine", aliases: "urine ketones routine" },
+      { name: "Urine Blood / RBC", unit: "/HPF", category: "Urine", aliases: "urine blood rbc hematuria" },
+      { name: "Urine WBC / Pus Cells", unit: "/HPF", category: "Urine", aliases: "urine wbc pus cells uti" },
+      { name: "Urine Nitrite", unit: "", category: "Urine", aliases: "urine nitrite uti" },
+      { name: "Stool Occult Blood", unit: "", category: "Stool", aliases: "stool occult blood fit fobt" },
+      { name: "Stool Calprotectin", unit: "µg/g", category: "Stool / GI", aliases: "stool calprotectin ibd gi" },
+    ];
+
+    function searchLabTests(query) {
+      const q = query.trim().toLowerCase();
+      if (!q) return [];
+      const scored = [];
+      for (const item of LAB_TESTS) {
+        const n = item.name.toLowerCase();
+        const a = item.aliases.toLowerCase();
+        const c = item.category.toLowerCase();
+        const nameWords = n.split(/[\s\-()/]+/);
+        const aliasWords = a.split(/\s+/);
+        let score = 0;
+        if (n.startsWith(q)) score = 100;
+        else if (aliasWords.some((w) => w.startsWith(q))) score = 90;
+        else if (nameWords.some((w) => w.startsWith(q))) score = 80;
+        else if (n.includes(q)) score = 60;
+        else if (a.includes(q)) score = 50;
+        else if (c.includes(q)) score = 30;
+        if (score > 0) scored.push({ item, score });
+      }
+      scored.sort((x, y) => y.score - x.score || x.item.name.localeCompare(y.item.name));
+      return scored.slice(0, 15).map((x) => x.item);
+    }
+
+    (function attachLabAutocomplete() {
+      const inputEl = document.getElementById("labTest");
+      const boxEl = document.getElementById("labTestSuggestions");
+      const hintEl = document.getElementById("labTestHint");
+      const unitEl = document.getElementById("labUnit");
+      const valueEl = document.getElementById("labValue");
+      if (!inputEl || !boxEl) return;
+
+      let currentMatches = [];
+      let activeIndex = -1;
+
+      function hideBox() {
+        boxEl.style.display = "none";
+        activeIndex = -1;
+      }
+
+      function selectItem(item) {
+        inputEl.value = item.name;
+        unitEl.value = item.unit || "";
+        if (hintEl) {
+          hintEl.textContent = item.unit
+            ? `${item.category} • Unit auto-filled: ${item.unit} (verify with your lab report)`
+            : `${item.category}`;
+        }
+        hideBox();
+        if (valueEl) valueEl.focus();
+      }
+
+      function updateHighlight() {
+        const rows = boxEl.querySelectorAll(".suggestion-item");
+        rows.forEach((row, idx) => row.classList.toggle("active", idx === activeIndex));
+        if (activeIndex >= 0 && rows[activeIndex]) rows[activeIndex].scrollIntoView({ block: "nearest" });
+      }
+
+      inputEl.addEventListener("input", () => {
+        const q = inputEl.value.trim();
+        if (hintEl) hintEl.textContent = "";
+        if (!q) { currentMatches = []; hideBox(); return; }
+        currentMatches = searchLabTests(q);
+        activeIndex = -1;
+        if (!currentMatches.length) {
+          boxEl.innerHTML = `<div class="suggestion-empty">No preset match — you can still enter "${escHtml(q)}" directly.</div>`;
+          boxEl.style.display = "block";
+          return;
+        }
+        boxEl.innerHTML = currentMatches
+          .map(
+            (item, idx) => `
+              <div class="suggestion-item" data-idx="${idx}">
+                <div class="suggestion-top">
+                  <strong>${escHtml(item.name)}</strong>
+                  <span class="pill">${escHtml(item.category)}</span>
+                </div>
+                <div class="suggestion-meta">${item.unit ? `Typical unit: ${escHtml(item.unit)}` : "No unit / qualitative"}</div>
+              </div>
+            `
+          )
+          .join("");
+        boxEl.style.display = "block";
+      });
+
+      inputEl.addEventListener("keydown", (e) => {
+        if (boxEl.style.display === "none" || !currentMatches.length) return;
+        if (e.key === "ArrowDown") {
+          e.preventDefault();
+          activeIndex = (activeIndex + 1) % currentMatches.length;
+          updateHighlight();
+        } else if (e.key === "ArrowUp") {
+          e.preventDefault();
+          activeIndex = (activeIndex - 1 + currentMatches.length) % currentMatches.length;
+          updateHighlight();
+        } else if (e.key === "Enter" && activeIndex >= 0) {
+          e.preventDefault();
+          selectItem(currentMatches[activeIndex]);
+        } else if (e.key === "Escape") {
+          hideBox();
+        }
+      });
+
+      boxEl.addEventListener("click", (e) => {
+        const row = e.target.closest(".suggestion-item");
+        if (!row) return;
+        const idx = Number(row.dataset.idx);
+        if (currentMatches[idx]) selectItem(currentMatches[idx]);
+      });
+
+      document.addEventListener("click", (e) => {
+        if (!e.target.closest("#labTest") && !e.target.closest("#labTestSuggestions")) hideBox();
+      });
+    })();
     document.getElementById("printBtn").addEventListener("click", () => window.print());
 
     // Initialize Supabase from backend config
