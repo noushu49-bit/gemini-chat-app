@@ -1534,9 +1534,146 @@
         tags.add("caffeine");
       }
 
-      return { name: rawName, tags, isPending: Boolean(item?.isPending) };
+    // Antibiotic & extra allergy tags
+      if (has(/\bpenicillin\b|\bamoxicillin\b|\bampicillin\b|\baugmentin\b|\bjulmentin\b|\bcloxacillin\b|\bflucloxacillin\b|\bpiperacillin\b/)) {
+        tags.add("penicillin");
+      }
+      if (has(/\bcephalosporin\b|\bcefuroxime\b|\bzinnat\b|\bcefovex\b|\bcefixime\b|\btaxim\b|\bceftriaxone\b|\bcephalexin\b/)) {
+        tags.add("cephalosporin");
+      }
+      if (has(/\bsulfamethoxazole\b|\bco[- ]?trimoxazole\b|\bbactrim\b|\bseptrin\b|\bsulfasalazine\b|\bsulfadiazine\b/)) {
+        tags.add("sulfa_abx");
+      }
+      if (has(/\bazithromycin\b|\bzithromax\b|\badcazit\b|\bclarithromycin\b|\berythromycin\b/)) {
+        tags.add("macrolide");
+      }
+      if (has(/\bciprofloxacin\b|\bciplox\b|\blevofloxacin\b|\bmoxifloxacin\b|\bofloxacin\b/)) {
+        tags.add("fluoroquinolone");
+      }
+      if (has(/\bdoxycycline\b|\btetracycline\b|\bminocycline\b/)) {
+        tags.add("tetracycline");
+      }
+      if (has(/\bmetronidazole\b|\bflagyl\b/)) {
+        tags.add("metronidazole");
+      }
+
+      return { name: rawName, tags, text, isPending: Boolean(item?.isPending) };
+    }
+function parseAllergyTerms() {
+      const raw = document.getElementById("allergies")?.value || "";
+      if (!raw.trim()) return [];
+      const ignoreWords = /^(nkda|nka|none|nil|na|n\/a|-|no\s+known.*|no\s+allerg.*|no\s+drug\s+allerg.*|nothing)$/i;
+      return raw
+        .split(/[,;\n]+|\s+\band\b\s+/i)
+        .map((s) => s.trim())
+        .filter((s) => s.length >= 2 && !ignoreWords.test(s) && !/^(no|not allergic|negative)\b/i.test(s));
     }
 
+    function checkAllergyMatches(withTag, profiles, addAlert) {
+      const terms = parseAllergyTerms();
+      if (!terms.length) return;
+
+      const rules = [
+        {
+          match: /penicillin|amoxicillin|ampicillin|augmentin|julmentin|beta[- ]?lactam/i,
+          checks: [
+            { tag: "penicillin", key: "allergy-pen", sev: "high", title: "Allergy Alert: Penicillin / Amoxicillin", detail: "Matches the Penicillin allergy listed in Patient Profile. Do not take without urgent doctor review." },
+            { tag: "cephalosporin", key: "allergy-pen-ceph", sev: "warn", title: "Cross-Reactivity Caution: Cephalosporin", detail: "Penicillin allergy is listed in Patient Profile. Confirm with your doctor or pharmacist before taking a cephalosporin (e.g., cefuroxime / Zinnat)." },
+          ],
+        },
+        {
+          match: /sulfa|sulpha|sulfonamide|bactrim|septrin|cotrimoxazole|co[- ]?trimoxazole|sulfamethoxazole/i,
+          checks: [
+            { tag: "sulfa_abx", key: "allergy-sulfa", sev: "high", title: "Allergy Alert: Sulfa Antibiotic", detail: "Matches the Sulfa allergy listed in Patient Profile. Confirm immediately with your prescribing doctor." },
+            { tag: "sulfonylurea", key: "allergy-sulfa-su", sev: "info", title: "Sulfa Note (Lower Cross-Reactivity)", detail: "Sulfa allergy is on file. Sulfonylurea diabetes drugs (e.g., gliclazide) generally have much lower cross-reactivity than sulfa antibiotics—still verify with your doctor." },
+          ],
+        },
+        {
+          match: /aspirin|salicylate|\basa\b|ecosprin|disprin/i,
+          checks: [
+            { tag: "aspirin", key: "allergy-asa", sev: "high", title: "Allergy Alert: Aspirin / Salicylate", detail: "Matches the Aspirin allergy listed in Patient Profile. Do not take without doctor approval." },
+            { tag: "nsaid_oral", key: "allergy-asa-nsaid", sev: "warn", title: "Cross-Reactivity Caution: NSAID with Aspirin Allergy", detail: "People allergic to aspirin can sometimes react to oral NSAIDs (ibuprofen, diclofenac). Ask your doctor or pharmacist first." },
+          ],
+        },
+        {
+          match: /nsaid|ibuprofen|diclofenac|brufen|profinal|advil|cataflam|voltaren|naproxen|mefenamic|celecoxib|etoricoxib/i,
+          checks: [
+            { tag: "nsaid_oral", key: "allergy-nsaid", sev: "high", title: "Allergy Alert: Oral NSAID", detail: "Matches the NSAID allergy listed in Patient Profile. Ask your doctor for a safer pain/fever option." },
+            { tag: "diclofenac_topical", key: "allergy-nsaid-top", sev: "warn", title: "Caution: Topical Diclofenac with NSAID Allergy", detail: "Even topical NSAID gels can cause reactions in NSAID-allergic patients—check with a doctor or pharmacist." },
+          ],
+        },
+        {
+          match: /paracetamol|acetaminophen|panadol|adol|fevadol|tylenol/i,
+          checks: [
+            { tag: "paracetamol", key: "allergy-para", sev: "high", title: "Allergy Alert: Paracetamol (Acetaminophen)", detail: "Matches the Paracetamol allergy in Patient Profile (check cold/flu combos like Fludrex too)." },
+          ],
+        },
+        {
+          match: /cephalosporin|cefuroxime|zinnat|cefovex|cefixime|ceftriaxone|cephalexin/i,
+          checks: [
+            { tag: "cephalosporin", key: "allergy-ceph", sev: "high", title: "Allergy Alert: Cephalosporin Antibiotic", detail: "Matches the Cephalosporin allergy listed in Patient Profile. Confirm with your doctor." },
+          ],
+        },
+        {
+          match: /macrolide|azithromycin|zithromax|adcazit|clarithromycin|erythromycin/i,
+          checks: [
+            { tag: "macrolide", key: "allergy-mac", sev: "high", title: "Allergy Alert: Macrolide Antibiotic", detail: "Matches the Macrolide/Azithromycin allergy listed in Patient Profile." },
+          ],
+        },
+        {
+          match: /fluoroquinolone|quinolone|ciprofloxacin|ciplox|levofloxacin|moxifloxacin|ofloxacin/i,
+          checks: [
+            { tag: "fluoroquinolone", key: "allergy-fq", sev: "high", title: "Allergy Alert: Fluoroquinolone Antibiotic", detail: "Matches the Fluoroquinolone allergy listed in Patient Profile." },
+          ],
+        },
+        {
+          match: /tetracycline|doxycycline|minocycline/i,
+          checks: [
+            { tag: "tetracycline", key: "allergy-tet", sev: "high", title: "Allergy Alert: Tetracycline Antibiotic", detail: "Matches the Tetracycline/Doxycycline allergy listed in Patient Profile." },
+          ],
+        },
+        {
+          match: /metronidazole|flagyl/i,
+          checks: [
+            { tag: "metronidazole", key: "allergy-metro", sev: "high", title: "Allergy Alert: Metronidazole (Flagyl)", detail: "Matches the Metronidazole allergy listed in Patient Profile." },
+          ],
+        },
+        {
+          match: /codeine|opioid|tramadol|morphine|ultracet/i,
+          checks: [
+            { tag: "opioid", key: "allergy-opioid", sev: "high", title: "Allergy Alert: Opioid / Codeine", detail: "Matches the Codeine/Opioid allergy listed in Patient Profile." },
+          ],
+        },
+      ];
+
+      const skipGeneric = new Set(["allergy", "allergies", "drug", "drugs", "medicine", "medicines", "tablet", "tablets", "known", "reaction", "rash", "severe", "mild", "food", "dust", "pollen", "nuts", "latex"]);
+
+      for (const term of terms) {
+        let matchedRule = false;
+        for (const rule of rules) {
+          if (!rule.match.test(term)) continue;
+          matchedRule = true;
+          for (const c of rule.checks) {
+            const list = withTag(c.tag);
+            // Aspirin already gets its own High alert, so skip duplicate NSAID warning on the same aspirin row
+            const filtered = c.key === "allergy-asa-nsaid" ? list.filter((p) => !p.tags.has("aspirin")) : list;
+            if (filtered.length) {
+              addAlert(c.key, c.sev, "Allergy Conflict", c.title, filtered, c.detail);
+            }
+          }
+        }
+
+        // Custom allergy word match (e.g., Metformin, Atorvastatin, Cetirizine)
+        if (!matchedRule && term.length >= 4 && !skipGeneric.has(term.toLowerCase())) {
+          const safeWord = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+          const wordRe = new RegExp(`\\b${safeWord}\\b`, "i");
+          const hits = profiles.filter((p) => wordRe.test(p.text));
+          if (hits.length) {
+            addAlert(`allergy-custom-${term.toLowerCase()}`, "high", "Allergy Conflict", `Allergy Alert: ${term}`, hits, `Matches "${term}" listed in Known Allergies. Confirm with a doctor or pharmacist before taking.`);
+          }
+        }
+      }
+    }
     function evaluateSafetyAlerts(itemsList, labsList = [], onlyIncludePending = false) {
       const profiles = itemsList
         .map((m) => extractMedTags(m))
@@ -1560,7 +1697,7 @@
       };
 
       const withTag = (tag) => profiles.filter((p) => p.tags.has(tag));
-
+checkAllergyMatches(withTag, profiles, addAlert);
       // --- 1. Duplicate Active Ingredient / Therapy Class Checks ---
       const checkDuplicate = (tag, key, severity, title, detail) => {
         const list = withTag(tag);
@@ -2650,7 +2787,19 @@
     document.getElementById("manualBtn").addEventListener("click", showApp);
     switchModeBtn.addEventListener("click", showEntry);
     ["patientName", "ageOrDob", "doctorName", "allergies", "historyNotes"].forEach((id) => document.getElementById(id).addEventListener("change", saveProfile));
-
+document.getElementById("allergies").addEventListener("input", () => {
+      renderSafetyAlerts();
+      updatePreviewAlertsFor(
+        document.getElementById("medName"),
+        document.getElementById("medPreviewAlerts"),
+        document.getElementById("medDose")
+      );
+      updatePreviewAlertsFor(
+        document.getElementById("newItem"),
+        document.getElementById("newItemPreviewAlerts"),
+        null
+      );
+    });
     document.getElementById("analyzeBtn").addEventListener("click", async () => {
       await saveProfile();
       const patient = {
