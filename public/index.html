@@ -2841,27 +2841,46 @@ document.getElementById("medMealTiming").value = "";
       document.getElementById("cancelLabEditBtn").style.display = "none";
     }
 
-    window.editMed = (id) => {
+    window.editMed = (id) => window.editMed = (id) => {
       const m = meds.find((x) => String(x.id) === String(id));
       if (!m) return;
       editingMedId = m.id;
-      medNameInput.value = m.name || "";
-      medDoseInput.value = m.dose || "";
-      document.getElementById("medFreq").value = m.freq || "";
-      document.getElementById("medType").value = m.type || "Prescription";
-      document.getElementById("medStart").value = m.start_date || "";
-      document.getElementById("medStatus").value = isMedActive(m) ? "Active" : "Stopped";
-      document.getElementById("medStopped").value = m.stopped_date || "";
-      document.getElementById("medMealTiming").value = m.meal_timing || "";
-      document.getElementById("medRefillDate").value = m.refill_date || "";
-      setSelectedScheduleSlots(m.schedule_times || "");
-      syncStoppedDateField();
-      document.getElementById("addMedBtn").textContent = "Save Changes";
-      document.getElementById("cancelMedEditBtn").style.display = "inline-block";
-      medNameInput.scrollIntoView({ behavior: "smooth", block: "center" });
-      medNameInput.focus();
-    };
 
+      const setVal = (elId, val) => {
+        const el = document.getElementById(elId);
+        if (el) el.value = val;
+      };
+
+      setVal("medName", m.name || "");
+      const preset = typeof lookupPresetForName === "function" ? lookupPresetForName(m.name) : null;
+      const hintEl = document.getElementById("medSaltHint");
+      if (hintEl) hintEl.textContent = preset ? `Active ingredient: ${preset.salt} • ${preset.category}` : "";
+
+      setVal("medDose", m.dose || "");
+      setVal("medFreq", m.freq || "");
+      setVal("medType", m.type || "Prescription");
+      setVal("medStart", m.start_date || "");
+      setVal("medStatus", isMedActive(m) ? "Active" : "Stopped");
+      setVal("medStopped", m.stopped_date || "");
+      setVal("medMealTiming", m.meal_timing || "");
+      setVal("medRefillDate", m.refill_date || "");
+
+      if (typeof setSelectedScheduleSlots === "function") {
+        setSelectedScheduleSlots(m.schedule_times || "");
+      }
+      if (typeof syncStoppedDateField === "function") syncStoppedDateField();
+
+      const addBtn = document.getElementById("addMedBtn");
+      if (addBtn) addBtn.textContent = "Save Changes";
+      const cancelBtn = document.getElementById("cancelMedEditBtn");
+      if (cancelBtn) cancelBtn.style.display = "inline-block";
+
+      const nameEl = document.getElementById("medName");
+      if (nameEl) {
+        nameEl.scrollIntoView({ behavior: "smooth", block: "center" });
+        nameEl.focus();
+      }
+    };
     window.toggleMedStatus = async (id) => {
       const m = meds.find((x) => String(x.id) === String(id));
       if (!m) return;
