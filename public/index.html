@@ -1059,6 +1059,62 @@
       .tab-hidden, .form-collapsed { display: block !important; }
       .tab-hidden.no-print, .form-collapsed.no-print { display: none !important; }
     }
+    /* Care Guide & Monitoring Tab */
+    .care-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .care-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 12px;
+      margin-top: 12px;
+    }
+    .care-card {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--primary);
+      border-radius: var(--radius-md);
+      padding: 14px;
+    }
+    .care-card.tests { border-left-color: var(--accent); }
+    .care-card.symptoms { border-left-color: var(--danger); }
+    .care-card.lifestyle { border-left-color: var(--success); }
+    .care-card.supps { border-left-color: #7c3aed; }
+    .care-card.rules { border-left-color: #d97706; }
+    .care-card h3 {
+      margin: 0 0 8px;
+      font-size: 0.92rem;
+      color: var(--text);
+    }
+    .care-item {
+      padding: 7px 0;
+      border-bottom: 1px solid #e2e8f0;
+      font-size: 0.83rem;
+      line-height: 1.5;
+    }
+    .care-item:last-child { border-bottom: none; padding-bottom: 0; }
+    .care-item small {
+      display: block;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .care-ai-wrap[dir="rtl"] {
+      text-align: right;
+      font-family: "Plus Jakarta Sans", system-ui, "Noto Sans Arabic", sans-serif;
+    }
+    .care-ai-wrap[dir="rtl"] .care-card {
+      border-left: 1px solid var(--border);
+      border-right: 4px solid var(--primary);
+    }
+    .care-ai-wrap[dir="rtl"] .care-card.tests { border-right-color: var(--accent); }
+    .care-ai-wrap[dir="rtl"] .care-card.symptoms { border-right-color: var(--danger); }
+    .care-ai-wrap[dir="rtl"] .care-card.lifestyle { border-right-color: var(--success); }
+    .care-ai-wrap[dir="rtl"] .care-card.supps { border-right-color: #7c3aed; }
+    .care-ai-wrap[dir="rtl"] .care-card.rules { border-right-color: #d97706; }
   </style>
 </head>
 <body>
@@ -1170,6 +1226,7 @@
       <button type="button" class="app-tab" data-tab="labs">Labs</button>
       <button type="button" class="app-tab" data-tab="symptoms">Symptoms</button>
       <button type="button" class="app-tab" data-tab="gp">GP Check</button>
+      <button type="button" class="app-tab" data-tab="care">Care Guide</button>
       <button type="button" class="app-tab" data-tab="profile">Profile &amp; Share</button>
     </nav>
 
@@ -1180,6 +1237,7 @@
         <button type="button" class="quick-btn" data-goto="labs" data-open-form="labs">+ Upload / Add Lab</button>
         <button type="button" class="quick-btn" data-goto="symptoms" data-open-form="events">+ Log Symptom</button>
         <button type="button" class="quick-btn" data-goto="gp">Run GP Safety Check</button>
+        <button type="button" class="quick-btn" data-goto="care">Care Guide &amp; Tests</button>
         <button type="button" class="quick-btn" data-goto="profile">Profile &amp; GP Link</button>
       </div>
     </section>
@@ -1504,6 +1562,33 @@
       <div id="familySummaryStatus" class="status no-print" style="margin-top:0;margin-bottom:8px;"></div>
       <div id="result">Add your medications, vitamins/supplements, lab results, or new symptoms above and click "Run Safety Check".</div>
       <div id="familySummaryBox" dir="ltr"></div>
+    </section>
+    <section class="card" id="careGuideSection">
+      <div class="card-header">
+        <div class="card-title-wrap">
+          <div class="sec-icon">★</div>
+          <h2>Personal Care Guide: Tests, Symptoms, Lifestyle &amp; Nutrients</h2>
+        </div>
+      </div>
+      <p class="card-desc">
+        Review routine lab checks and symptoms linked to your active chronic medicines below, or generate a personalized guide covering lifestyle changes and nutrients to <strong>discuss with your doctor</strong>. Never start supplements or stop prescriptions without professional advice.
+      </p>
+
+      <h3 style="font-size:0.9rem;color:var(--primary-deeper);margin:0 0 8px;">Instant Medicine-Based Monitoring Checklist</h3>
+      <div id="careInstantList" class="care-grid"></div>
+
+      <hr style="border:none;border-top:1px solid var(--border);margin:20px 0;" />
+
+      <div class="care-controls no-print">
+        <select id="careLangSelect" style="width:auto;min-width:170px;">
+          <option value="en">English</option>
+          <option value="ml">മലയാളം (Simple)</option>
+          <option value="ar">العربية (Arabic)</option>
+        </select>
+        <button type="button" id="generateCareBtn">Generate Personalized Care Guide</button>
+      </div>
+      <div id="careStatus" class="status no-print" style="margin-top:0;"></div>
+      <div id="careAiOutput" class="care-ai-wrap" dir="ltr"></div>
     </section>
   </main>
 
@@ -2721,6 +2806,7 @@ checkAllergyMatches(withTag, profiles, addAlert);
       renderShareLinks();
       updateStats();
       renderSafetyAlerts();
+      if (typeof renderCareInstantChecklist === "function") renderCareInstantChecklist();
       updatePreviewAlertsFor(
         document.getElementById("medName"),
         document.getElementById("medPreviewAlerts"),
@@ -4215,6 +4301,7 @@ document.getElementById("allergies").addEventListener("input", () => {
       const secEvents = document.getElementById("eventTableBody")?.closest("section");
       const secGpCheck = document.getElementById("analyzeBtn")?.closest("section");
       const secReport = document.getElementById("result")?.closest("section");
+      const secCareGuide = document.getElementById("careGuideSection");
 
       const map = [
         [statsGrid, ["overview"]],
@@ -4225,6 +4312,7 @@ document.getElementById("allergies").addEventListener("input", () => {
         [secEvents, ["symptoms"]],
         [secGpCheck, ["gp"]],
         [secReport, ["gp"]],
+        [secCareGuide, ["care"]],
         [secProfile, ["profile"]],
         [secShare, ["profile"]],
       ];
@@ -4334,6 +4422,290 @@ document.getElementById("allergies").addEventListener("input", () => {
       switchTab("overview");
       window.medsafeSwitchTab = switchTab;
     })();
+    // ---- Care Guide: Instant Monitoring Checklist + AI Personalized Guide ----
+    const CARE_MONITORING_RULES = [
+      {
+        tag: "metformin",
+        title: "Metformin (Diabetes)",
+        tests: "Vitamin B12 periodically, Creatinine / eGFR, HbA1c",
+        symptoms: "Persistent tiredness, tingling/numbness in hands or feet, unusual nausea or stomach upset",
+        note: "Ask your doctor whether periodic B12 checking is needed during long-term use.",
+      },
+      {
+        tag: "statin",
+        title: "Statin (Cholesterol)",
+        tests: "Lipid profile; ALT/AST or CPK if advised for symptoms",
+        symptoms: "New unexplained muscle aches, tenderness, or weakness",
+        note: "Do not stop on your own. If muscle aches appear, discuss options (or whether CoQ10 makes sense) with your doctor.",
+      },
+      {
+        tag: "raas",
+        title: "ARB / ACE-Inhibitor (BP / Kidney)",
+        tests: "Potassium (K+), Creatinine / eGFR, home BP log",
+        symptoms: "Dizziness on standing, reduced urine, dry cough (mainly ACEi), ankle/facial swelling (urgent if lip/tongue swells)",
+        note: "Avoid unapproved oral NSAIDs, potassium supplements, and potassium-based salt substitutes.",
+      },
+      {
+        tag: "k_sparing_diuretic",
+        title: "Spironolactone (Potassium-Sparing)",
+        tests: "Potassium (K+), Sodium (Na+), Creatinine / eGFR",
+        symptoms: "Palpitations, muscle weakness, dizziness",
+        note: "Check electrolytes regularly, especially alongside ARB/ACEi medicines.",
+      },
+      {
+        tag: "diuretic",
+        title: "Diuretic (Water Pill)",
+        tests: "Sodium, Potassium, Creatinine / eGFR",
+        symptoms: "Excessive dizziness, muscle cramps, dehydration",
+        note: "Discuss hydration balance in hot weather or during fever/diarrhea.",
+      },
+      {
+        tag: "sglt2",
+        title: "SGLT2 Inhibitor (Forxiga / Jardiance)",
+        tests: "Creatinine / eGFR, HbA1c",
+        symptoms: "Genital itching/discharge, burning urination, dizziness, nausea/vomiting with belly pain",
+        note: "Keep steady hydration and ask your doctor about 'sick-day rules' when unwell or fasting.",
+      },
+      {
+        tag: "sulfonylurea",
+        title: "Sulfonylurea (Gliclazide / Glimepiride)",
+        tests: "HbA1c, home fasting & random sugar checks",
+        symptoms: "Low-sugar signs: shakiness, sweating, dizziness, sudden hunger, confusion",
+        note: "Avoid skipping meals; ask your doctor what fast sugar to keep handy.",
+      },
+      {
+        tag: "insulin",
+        title: "Insulin",
+        tests: "HbA1c, regular home blood glucose logs",
+        symptoms: "Hypoglycemia: sweating, trembling, dizziness, confusion",
+        note: "Review dose adjustments and sick-day planning regularly with your specialist.",
+      },
+      {
+        tag: "glp1",
+        title: "GLP-1 / GIP-GLP-1 Therapy",
+        tests: "HbA1c, kidney function if dehydrated, nutrition check",
+        symptoms: "Severe persistent abdominal pain or vomiting (prompt review), signs of dehydration",
+        note: "Adequate protein, fluids, and light strength exercise help protect muscle during weight loss.",
+      },
+      {
+        tag: "beta_blocker",
+        title: "Beta-Blocker (Bisoprolol / etc.)",
+        tests: "Home BP & resting heart rate log",
+        symptoms: "Unusual slow pulse, fatigue, shortness of breath, dizziness",
+        note: "Never stop abruptly. In diabetes, beta-blockers can mask shakiness/racing heart from low sugar (sweating usually remains).",
+      },
+      {
+        tag: "levothyroxine",
+        title: "Levothyroxine (Thyroid)",
+        tests: "TSH (and Free T4 as advised)",
+        symptoms: "Persistent fatigue, weight shifts, palpitations, hair loss, feeling too cold or warm",
+        note: "Separate from calcium, iron, magnesium, and antacids by ~4 hours; mention biotin before lab draws.",
+      },
+      {
+        tag: "ppi",
+        title: "Acid Reducer (PPI — Long-Term)",
+        tests: "Discuss periodic Vitamin B12 and Magnesium if used long-term",
+        symptoms: "Persistent muscle cramps, fatigue, worsening reflux or black stools",
+        note: "Periodically ask your GP whether the current dose is still needed.",
+      },
+      {
+        tag: "warfarin",
+        title: "Warfarin (Blood Thinner)",
+        tests: "Routine INR monitoring",
+        symptoms: "Unusual bruising, gum/nose bleeding, dark/tarry stools, red urine (urgent)",
+        note: "Keep Vitamin K intake consistent; avoid unapproved Vitamin K2, herbals, or NSAIDs.",
+      },
+      {
+        tag: "doac",
+        title: "DOAC Blood Thinner (Xarelto / etc.)",
+        tests: "Periodic Creatinine / eGFR & Hemoglobin (no routine INR needed)",
+        symptoms: "Unusual bleeding, prolonged nosebleeds, dark stools, severe headache",
+        note: "Avoid oral NSAIDs and check herbal/high-dose Omega-3 or Vitamin E combos with your doctor.",
+      },
+      {
+        tag: "antiplatelet",
+        title: "Antiplatelet (Low-Dose Aspirin / Clopidogrel)",
+        tests: "CBC / Hemoglobin if bleeding symptoms occur",
+        symptoms: "Black/tarry stools, stomach pain, unusual bruising or bleeding",
+        note: "Tell dentists/surgeons before any procedure and ask before taking ibuprofen/diclofenac.",
+      },
+    ];
+
+    function renderCareInstantChecklist() {
+      const box = document.getElementById("careInstantList");
+      if (!box) return;
+      const activeMeds = meds.filter(isMedActive);
+      if (!activeMeds.length) {
+        box.innerHTML = `<div class="care-card" style="grid-column:1/-1;"><h3>No active medicines yet</h3><div class="care-item">Add your active chronic medicines in the <strong>Medicines</strong> tab to see suggested monitoring tests and safety checks automatically.</div></div>`;
+        return;
+      }
+
+      const tagSet = new Set();
+      const matchedItemsByTag = new Map();
+      activeMeds.forEach((m) => {
+        const { tags } = extractMedTags(m);
+        tags.forEach((t) => {
+          tagSet.add(t);
+          if (!matchedItemsByTag.has(t)) matchedItemsByTag.set(t, []);
+          matchedItemsByTag.get(t).push(m.name);
+        });
+      });
+
+      const hits = CARE_MONITORING_RULES.filter((r) => tagSet.has(r.tag));
+      if (!hits.length) {
+        box.innerHTML = `<div class="care-card" style="grid-column:1/-1;"><h3>General Monitoring</h3><div class="care-item">No preset chronic-class card matched your active items yet. Click <strong>Generate Personalized Care Guide</strong> below for a tailored analysis of your exact medicines, labs, and symptoms.</div></div>`;
+        return;
+      }
+
+      box.innerHTML = hits
+        .map((r) => {
+          const names = [...new Set(matchedItemsByTag.get(r.tag) || [])];
+          return `
+            <div class="care-card tests">
+              <h3>${escHtml(r.title)}</h3>
+              <div style="font-size:0.75rem;font-weight:600;color:var(--primary-dark);margin-bottom:6px;">Your item(s): ${names.map(escHtml).join(", ")}</div>
+              <div class="care-item"><strong>Tests to track:</strong> ${escHtml(r.tests)}</div>
+              <div class="care-item"><strong>Symptoms to watch:</strong> ${escHtml(r.symptoms)}</div>
+              <div class="care-item"><strong>Note:</strong> ${escHtml(r.note)}</div>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    function renderCareAiPlan(plan) {
+      const out = document.getElementById("careAiOutput");
+      if (!out || !plan) return;
+      out.setAttribute("dir", plan.language === "ar" ? "rtl" : "ltr");
+
+      const labels =
+        plan.language === "ml"
+          ? {
+              tests: "ശ്രദ്ധിക്കേണ്ട Blood Tests",
+              symptoms: "ശ്രദ്ധിക്കേണ്ട ലക്ഷണങ്ങൾ",
+              lifestyle: "ജീവിതശൈലി മാറ്റങ്ങൾ (Lifestyle)",
+              supps: "ഡോക്ടറോട് ചോദിക്കേണ്ട Vitamins / Supplements",
+              rules: "പ്രധാന സുരക്ഷാ കാര്യങ്ങൾ",
+              why: "കാരണം",
+              ask: "എപ്പോൾ ചോദിക്കണം",
+              caution: "ശ്രദ്ധ",
+            }
+          : plan.language === "ar"
+          ? {
+              tests: "تحاليل الدم المهمة للمتابعة",
+              symptoms: "أعراض يجب مراقبتها",
+              lifestyle: "تغييرات نمط الحياة الآمنة",
+              supps: "فيتامينات ومكملات لمناقشتها مع الطبيب",
+              rules: "قواعد السلامة الأساسية",
+              why: "السبب",
+              ask: "متى تسأل الطبيب",
+              caution: "تنبيه",
+            }
+          : {
+              tests: "Blood Tests to Monitor",
+              symptoms: "Symptoms to Watch For",
+              lifestyle: "Safe Lifestyle Changes",
+              supps: "Vitamins & Nutrients to Discuss with Doctor",
+              rules: "Key Safety Rules",
+              why: "Why",
+              ask: "When to ask",
+              caution: "Caution",
+            };
+
+      const urgencyBadge = (u) => {
+        const cls = u === "Urgent" ? "pill pill-high" : u === "Prompt" ? "pill pill-warn" : "pill pill-normal";
+        return `<span class="${cls}">${escHtml(u)}</span>`;
+      };
+
+      const summaryHtml = plan.summary
+        ? `<div class="care-card" style="margin-top:12px;"><div class="care-item" style="font-size:0.9rem;">${escHtml(plan.summary)}</div></div>`
+        : "";
+
+      const testsCard = plan.bloodTests?.length
+        ? `<div class="care-card tests"><h3>${labels.tests}</h3>${plan.bloodTests
+            .map(
+              (t) =>
+                `<div class="care-item"><strong>${escHtml(t.name)}</strong>${t.why ? `<small>${labels.why}: ${escHtml(t.why)}</small>` : ""}${t.whenToAsk ? `<small>${labels.ask}: ${escHtml(t.whenToAsk)}</small>` : ""}</div>`
+            )
+            .join("")}</div>`
+        : "";
+
+      const symptomsCard = plan.watchSymptoms?.length
+        ? `<div class="care-card symptoms"><h3>${labels.symptoms}</h3>${plan.watchSymptoms
+            .map(
+              (s) =>
+                `<div class="care-item"><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><strong>${escHtml(s.symptom)}</strong>${urgencyBadge(s.urgency)}</div>${s.reason ? `<small>${escHtml(s.reason)}</small>` : ""}</div>`
+            )
+            .join("")}</div>`
+        : "";
+
+      const lifeCard = plan.lifestyleChanges?.length
+        ? `<div class="care-card lifestyle"><h3>${labels.lifestyle}</h3>${plan.lifestyleChanges
+            .map(
+              (l) =>
+                `<div class="care-item"><strong>${escHtml(l.title)}</strong>${l.tip ? `<small>${escHtml(l.tip)}</small>` : ""}</div>`
+            )
+            .join("")}</div>`
+        : "";
+
+      const suppCard = plan.supplementsToDiscuss?.length
+        ? `<div class="care-card supps"><h3>${labels.supps}</h3>${plan.supplementsToDiscuss
+            .map(
+              (v) =>
+                `<div class="care-item"><strong>${escHtml(v.item)}</strong>${v.reason ? `<small>${escHtml(v.reason)}</small>` : ""}${v.caution ? `<small style="color:var(--warn-text);">${labels.caution}: ${escHtml(v.caution)}</small>` : ""}</div>`
+            )
+            .join("")}</div>`
+        : "";
+
+      const rulesCard = plan.safetyRules?.length
+        ? `<div class="care-card rules" style="grid-column:1/-1;"><h3>${labels.rules}</h3>${plan.safetyRules
+            .map((r) => `<div class="care-item">• ${escHtml(r)}</div>`)
+            .join("")}</div>`
+        : "";
+
+      const discHtml = plan.disclaimer
+        ? `<div class="notice" style="margin-top:12px;"><span>${escHtml(plan.disclaimer)}</span></div>`
+        : "";
+
+      out.innerHTML = `${summaryHtml}<div class="care-grid">${testsCard}${symptomsCard}${lifeCard}${suppCard}${rulesCard}</div>${discHtml}`;
+    }
+
+    document.getElementById("generateCareBtn")?.addEventListener("click", async () => {
+      const statusEl = document.getElementById("careStatus");
+      const outEl = document.getElementById("careAiOutput");
+      const lang = document.getElementById("careLangSelect")?.value || "en";
+      statusEl.classList.remove("error-text");
+
+      const patient = {
+        patientName: document.getElementById("patientName").value.trim(),
+        ageOrDob: document.getElementById("ageOrDob").value.trim(),
+        doctorName: document.getElementById("doctorName").value.trim(),
+        allergies: document.getElementById("allergies").value.trim(),
+      };
+      const historyNotes = document.getElementById("historyNotes").value.trim();
+
+      statusEl.textContent = "Analyzing your active meds, labs & conditions...";
+      outEl.innerHTML = "";
+
+      try {
+        const res = await fetch("/api/care-plan", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ patient, meds, labs, events, historyNotes, language: lang }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.plan) {
+          statusEl.classList.add("error-text");
+          statusEl.textContent = data.error || "Could not generate care guide.";
+          return;
+        }
+        renderCareAiPlan(data.plan);
+        statusEl.textContent = "Care guide ready — review these points with your doctor at your next visit.";
+      } catch {
+        statusEl.classList.add("error-text");
+        statusEl.textContent = "Network error while generating care guide. Please try again.";
+      }
+    });
     document.getElementById("printBtn").addEventListener("click", () => window.print());
 
     // Initialize Supabase from backend config

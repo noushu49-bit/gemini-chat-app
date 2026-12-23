@@ -533,6 +533,134 @@ Rules:
     });
   }
 });
+// 6. Personalized Chronic-Care Monitoring, Lifestyle & Nutrient Discussion Guide
+app.post("/api/care-plan", async (req, res) => {
+  try {
+    const { patient, meds, labs, events, historyNotes, language } = req.body || {};
+    const activeMeds = Array.isArray(meds)
+      ? meds.filter((m) => (m?.status || "Active") !== "Stopped")
+      : [];
+
+    if (
+      !activeMeds.length &&
+      (!Array.isArray(labs) || !labs.length) &&
+      (!Array.isArray(events) || !events.length) &&
+      !String(historyNotes || "").trim()
+    ) {
+      return res.status(400).json({
+        error: "Please add at least one active medication, lab result, symptom, or condition note first.",
+      });
+    }
+
+    const lang = language === "ml" || language === "ar" ? language : "en";
+    const langInstruction =
+      lang === "ml"
+        ? `Write all descriptive text in VERY SIMPLE, warm everyday Malayalam (മലയാളം script) easy for elderly parents. Keep exact medicine brand names, test names (like HbA1c, eGFR, Vitamin B12), and numbers in English letters where clearer.`
+        : lang === "ar"
+        ? `Write all descriptive text in SIMPLE, clear Modern Standard Arabic (العربية). Keep exact medicine brand names, test names (like HbA1c, eGFR, Vitamin B12), and numbers in English letters where clearer.`
+        : `Write in clear, concise plain English suitable for both a patient and a GP.`;
+
+    const prompt = `
+You are a cautious clinical decision-support educator helping a patient on chronic medications prepare safe follow-up care and lifestyle habits.
+
+${langInstruction}
+
+Patient Profile (check allergies carefully): ${JSON.stringify(patient || {}, null, 2)}
+Active Medications & Supplements: ${JSON.stringify(activeMeds, null, 2)}
+Lab Results (flags/dates): ${JSON.stringify(labs || [], null, 2)}
+Symptoms / New Conditions: ${JSON.stringify(events || [], null, 2)}
+Conditions / History Notes: ${historyNotes || "None"}
+
+Strict safety rules:
+- NEVER diagnose or tell the patient to start, stop, or change a prescription dose on their own.
+- NEVER prescribe exact supplement doses (e.g., do NOT say "take 5000 IU daily"). Frame vitamins/supplements strictly as items to **discuss testing or reviewing with a doctor/pharmacist**.
+- Check current allergies, flagged labs, and active blood thinners/BP/kidney meds before mentioning any nutrient or supplement (for example: do NOT suggest Vitamin K2 with warfarin, do NOT suggest potassium supplements with ARBs/ACEi/spironolactone or High Potassium, do NOT suggest extra Vitamin D if Vitamin D lab is High, do NOT suggest iron unless anemia/low ferritin is confirmed).
+- Tailor lifestyle suggestions practically to everyday South Asian / Middle Eastern routines when helpful (walking, balanced meals, hydration, sleep, sick-day caution).
+
+Return ONLY valid JSON with this exact structure:
+{
+  "summary": "",
+  "bloodTests": [
+    { "name": "", "why": "", "whenToAsk": "" }
+  ],
+  "watchSymptoms": [
+    { "symptom": "", "reason": "", "urgency": "Routine" }
+  ],
+  "lifestyleChanges": [
+    { "title": "", "tip": "" }
+  ],
+  "supplementsToDiscuss": [
+    { "item": "", "reason": "", "caution": "" }
+  ],
+  "safetyRules": [""],
+  "disclaimer": ""
+}
+Keep each list concise (3 to 6 high-relevance items per list, max 5 safetyRules).
+For "urgency" use ONLY "Routine", "Prompt", or "Urgent".
+`;
+
+    const response = await generateWithFallback(prompt, {
+      responseMimeType: "application/json",
+    });
+
+    const parsed = safeParseJsonObject(response.text);
+    const arr = (x) => (Array.isArray(x) ? x : []);
+    const allowedUrgency = new Set(["Routine", "Prompt", "Urgent"]);
+
+    const normalized = {
+      language: lang,
+      summary: String(parsed.summary || "").trim(),
+      bloodTests: arr(parsed.bloodTests)
+        .map((t) => ({
+          name: String(t?.name || "").trim(),
+          why: String(t?.why || "").trim(),
+          whenToAsk: String(t?.whenToAsk || "").trim(),
+        }))
+        .filter((t) => t.name)
+        .slice(0, 8),
+      watchSymptoms: arr(parsed.watchSymptoms)
+        .map((s) => {
+          const u = String(s?.urgency || "Routine").trim();
+          return {
+            symptom: String(s?.symptom || "").trim(),
+            reason: String(s?.reason || "").trim(),
+            urgency: allowedUrgency.has(u) ? u : "Routine",
+          };
+        })
+        .filter((s) => s.symptom)
+        .slice(0, 8),
+      lifestyleChanges: arr(parsed.lifestyleChanges)
+        .map((l) => ({
+          title: String(l?.title || "").trim(),
+          tip: String(l?.tip || "").trim(),
+        }))
+        .filter((l) => l.title || l.tip)
+        .slice(0, 8),
+      supplementsToDiscuss: arr(parsed.supplementsToDiscuss)
+        .map((v) => ({
+          item: String(v?.item || "").trim(),
+          reason: String(v?.reason || "").trim(),
+          caution: String(v?.caution || "").trim(),
+        }))
+        .filter((v) => v.item)
+        .slice(0, 6),
+      safetyRules: arr(parsed.safetyRules)
+        .map((r) => String(r || "").trim())
+        .filter(Boolean)
+        .slice(0, 6),
+      disclaimer:
+        String(parsed.disclaimer || "").trim() ||
+        "Educational decision support only. Do not start any supplement or stop/change prescribed medicines without checking with your doctor or pharmacist.",
+    };
+
+    res.json({ plan: normalized });
+  } catch (err) {
+    console.error("Care plan error:", err);
+    res.status(500).json({
+      error: `Care guide error: ${err?.message || "Check server logs."}`,
+    });
+  }
+});
 app.listen(port, () => {
   console.log(`Server running on port ${port}`);
 });
