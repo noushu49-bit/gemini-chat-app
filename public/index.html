@@ -24,13 +24,16 @@
       --border-strong: #cbd5e1;
       --danger: #dc2626;
       --danger-soft: #fef2f2;
+      --danger-border: #fecaca;
       --warn-bg: #fffbeb;
       --warn-border: #fde68a;
       --warn-text: #92400e;
       --success: #15803d;
       --success-soft: #f0fdf4;
+      --success-border: #bbf7d0;
       --info: #1d4ed8;
       --info-soft: #eff6ff;
+      --info-border: #bfdbfe;
       --radius-lg: 18px;
       --radius-md: 12px;
       --radius-sm: 9px;
@@ -269,6 +272,18 @@
       font-size: 0.9rem;
       flex-shrink: 0;
     }
+    .sec-icon.alert-icon {
+      background: var(--danger-soft);
+      color: var(--danger);
+    }
+    .sec-icon.alert-icon.warn {
+      background: var(--warn-bg);
+      color: var(--warn-text);
+    }
+    .sec-icon.alert-icon.ok {
+      background: var(--success-soft);
+      color: var(--success);
+    }
     .card h2 {
       margin: 0;
       font-size: 1.06rem;
@@ -290,7 +305,7 @@
     /* Stats Strip */
     .stats-grid {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
       gap: 14px;
     }
     .stat-card {
@@ -299,20 +314,128 @@
       border-radius: var(--radius-md);
       padding: 16px 18px;
       box-shadow: var(--shadow-sm);
+      transition: border-color 0.15s ease, transform 0.15s ease;
+    }
+    .stat-card.clickable {
+      cursor: pointer;
+    }
+    .stat-card.clickable:hover {
+      transform: translateY(-1px);
+      border-color: var(--border-strong);
+    }
+    .stat-card.has-high {
+      background: var(--danger-soft);
+      border-color: var(--danger-border);
+    }
+    .stat-card.has-warn {
+      background: var(--warn-bg);
+      border-color: var(--warn-border);
+    }
+    .stat-card.all-clear {
+      background: var(--success-soft);
+      border-color: var(--success-border);
     }
     .stat-label {
-      font-size: 0.76rem;
+      font-size: 0.75rem;
       font-weight: 600;
       color: var(--muted);
       text-transform: uppercase;
       letter-spacing: 0.04em;
     }
+    .stat-card.has-high .stat-label,
+    .stat-card.has-high .stat-value { color: var(--danger); }
+    .stat-card.has-warn .stat-label,
+    .stat-card.has-warn .stat-value { color: var(--warn-text); }
+    .stat-card.all-clear .stat-label,
+    .stat-card.all-clear .stat-value { color: var(--success); }
     .stat-value {
-      font-size: 1.6rem;
+      font-size: 1.55rem;
       font-weight: 800;
       color: var(--text);
       margin-top: 4px;
       letter-spacing: -0.03em;
+    }
+
+    /* Live Safety Alert Items */
+    .alerts-stack {
+      display: grid;
+      gap: 10px;
+    }
+    .alert-item {
+      border-radius: var(--radius-md);
+      padding: 12px 15px;
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 0.86rem;
+    }
+    .alert-item.high {
+      background: var(--danger-soft);
+      border-color: var(--danger-border);
+      border-left: 4px solid var(--danger);
+      color: #7f1d1d;
+    }
+    .alert-item.warn {
+      background: var(--warn-bg);
+      border-color: var(--warn-border);
+      border-left: 4px solid #d97706;
+      color: var(--warn-text);
+    }
+    .alert-item.info {
+      background: var(--info-soft);
+      border-color: var(--info-border);
+      border-left: 4px solid var(--info);
+      color: #1e3a8a;
+    }
+    .alert-item.ok {
+      background: var(--success-soft);
+      border-color: var(--success-border);
+      border-left: 4px solid var(--success);
+      color: #14532d;
+    }
+    .alert-head {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-weight: 700;
+    }
+    .alert-body {
+      font-size: 0.83rem;
+      line-height: 1.5;
+    }
+    .alert-items-tag {
+      font-size: 0.76rem;
+      font-weight: 600;
+      opacity: 0.9;
+    }
+    .preview-alerts {
+      display: grid;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .preview-alert-chip {
+      font-size: 0.78rem;
+      line-height: 1.4;
+      padding: 7px 10px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+    }
+    .preview-alert-chip.high {
+      background: var(--danger-soft);
+      border-color: var(--danger-border);
+      color: #991b1b;
+    }
+    .preview-alert-chip.warn {
+      background: var(--warn-bg);
+      border-color: var(--warn-border);
+      color: var(--warn-text);
+    }
+    .preview-alert-chip.info {
+      background: var(--info-soft);
+      border-color: var(--info-border);
+      color: #1e40af;
     }
 
     /* Notice Banner */
@@ -554,6 +677,7 @@
     .pill-low { background: var(--info-soft); color: var(--info); }
     .pill-normal, .pill-active { background: var(--success-soft); color: var(--success); }
     .pill-warn { background: var(--warn-bg); color: var(--warn-text); }
+    .pill-info { background: var(--info-soft); color: var(--info); }
 
     .status {
       margin-top: 10px;
@@ -647,7 +771,7 @@
         </div>
         <ul class="hero-points">
           <li><span class="hero-check">✓</span><span>Auto-fill prescriptions &amp; lab reports from photo or PDF</span></li>
-          <li><span class="hero-check">✓</span><span>Check new medicines against chronic drugs, vitamins &amp; lab trends</span></li>
+          <li><span class="hero-check">✓</span><span>Instant duplicate-ingredient &amp; supplement–drug alerts</span></li>
           <li><span class="hero-check">✓</span><span>Share a 7-day read-only summary link with any GP</span></li>
         </ul>
       </div>
@@ -703,7 +827,7 @@
         <div class="mode-card">
           <div>
             <h3>Open My Health Record</h3>
-            <p class="card-desc">Review your saved medications, UAE pharmacy vitamins/supplements, lab reports, and doctor share links—or enter items manually.</p>
+            <p class="card-desc">Review your saved medications, UAE pharmacy vitamins/supplements, lab reports, live overlap alerts, and doctor share links—or enter items manually.</p>
           </div>
           <div class="actions">
             <button id="manualBtn" class="secondary" style="width:100%;">Open Health Record →</button>
@@ -733,7 +857,28 @@
         <div class="stat-label">Active GP Links</div>
         <div class="stat-value" id="statShares">0</div>
       </div>
+      <div class="stat-card clickable all-clear" id="statAlertsCard" title="Jump to Live Safety Alerts">
+        <div class="stat-label">Safety Alerts</div>
+        <div class="stat-value" id="statAlerts">0</div>
+      </div>
     </div>
+
+    <!-- Instant Duplicate-Ingredient & Supplement-Drug Alerts -->
+    <section class="card" id="liveAlertsSection">
+      <div class="card-header">
+        <div class="card-title-wrap">
+          <div class="sec-icon alert-icon ok" id="liveAlertsIcon">✓</div>
+          <div>
+            <h2>Instant Duplicate-Ingredient &amp; Supplement–Drug Alerts</h2>
+          </div>
+        </div>
+        <span class="pill pill-normal" id="liveAlertsSummaryPill">No overlaps detected</span>
+      </div>
+      <p class="card-desc" style="margin-bottom:12px;">
+        Automated rule-based check across your saved medications, vitamins/supplements, and flagged lab results. Educational decision support only—confirm with a qualified doctor or pharmacist before starting, stopping, or changing any item.
+      </p>
+      <div id="liveAlertsList" class="alerts-stack"></div>
+    </section>
 
     <section class="card">
       <div class="card-header">
@@ -784,6 +929,7 @@
           <input id="medName" autocomplete="off" placeholder="e.g., Glucophage, Centrum, Wellman, Sunshine Omega-3, QuestD, Panadol..." />
           <div id="brandSuggestions" class="suggestions" style="display:none;"></div>
           <div id="medSaltHint" class="salt-hint"></div>
+          <div id="medPreviewAlerts" class="preview-alerts"></div>
         </div>
         <div><label for="medDose">Dose</label><input id="medDose" placeholder="e.g., 500 mg / 1 tab" /></div>
         <div><label for="medFreq">Frequency</label><input id="medFreq" placeholder="e.g., Once daily" /></div>
@@ -908,6 +1054,7 @@
           <input id="newItem" autocomplete="off" placeholder="e.g., Brufen, Cataflam, Augmentin, Centrum, Omega-3..." />
           <div id="newItemSuggestions" class="suggestions" style="display:none;"></div>
           <div id="newItemSaltHint" class="salt-hint"></div>
+          <div id="newItemPreviewAlerts" class="preview-alerts"></div>
         </div>
       </div>
       <div>
@@ -1044,7 +1191,7 @@
       // Thyroid
       { brand: "Euthyrox 50 mcg / 100 mcg", salt: "Levothyroxine Sodium", type: "Prescription", category: "Thyroid" },
 
-      // Dubai Pharmacy Approved Multivitamins (Life Pharmacy / BinSina / Aster)
+      // Dubai Pharmacy Approved Multivitamins
       { brand: "Centrum Adult Multivitamin", salt: "Multivitamins + Minerals + Antioxidants", type: "Vitamin", category: "Multivitamin" },
       { brand: "Centrum Silver 50+ with Lutein", salt: "Multivitamins + Minerals + Lutein (50+)", type: "Vitamin", category: "Multivitamin / Senior" },
       { brand: "Centrum Women Multivitamin", salt: "Multivitamins + Iron + Folic Acid + Calcium", type: "Vitamin", category: "Multivitamin / Women" },
@@ -1179,6 +1326,744 @@
       return type;
     }
 
+    // ---- Instant Duplicate-Ingredient & Supplement-Drug Alert Engine ----
+
+    function lookupPresetForName(rawName) {
+      const lower = String(rawName || "").trim().toLowerCase();
+      if (!lower) return null;
+      const exact = MEDICINE_BRANDS.find((b) => b.brand.toLowerCase() === lower);
+      if (exact) return exact;
+      // Match longest brand stem prefix (min 5 chars) so extracted names like "Glucophage 500" or "Panadol Cold & Flu" map cleanly
+      const candidates = MEDICINE_BRANDS.filter((b) => {
+        const stem = b.brand.toLowerCase().split("(")[0].trim();
+        const shortStem = stem.split(/\s+\d/)[0].trim();
+        if (stem.length >= 4 && lower.includes(stem)) return true;
+        if (shortStem.length >= 5 && lower.includes(shortStem)) return true;
+        return false;
+      }).sort((a, b) => b.brand.length - a.brand.length);
+      return candidates[0] || null;
+    }
+
+    function extractMedTags(item) {
+      const rawName = String(item?.name || "").trim();
+      const dose = String(item?.dose || "").trim();
+      const preset = lookupPresetForName(rawName);
+      const text = `${rawName} ${dose} ${preset ? `${preset.brand} ${preset.salt} ${preset.category}` : ""}`.toLowerCase();
+      const tags = new Set();
+
+      const has = (re) => re.test(text);
+
+      // Pain / Fever / NSAIDs
+      if (has(/\bparacetamol\b|\bacetaminophen\b|\bpanadol\b|\badol\b|\bfevadol\b|\bfludrex\b|\bmaxigesic\b|\bzerodol-p\b|\bcombiflam\b|\bdolo\b/)) {
+        tags.add("paracetamol");
+      }
+      if (has(/\bcodeine\b|\badol compound\b|\btramadol\b|\bultracet\b/)) {
+        tags.add("opioid");
+      }
+      if (has(/\bibuprofen\b|\bprofinal\b|\bbrufen\b|\badvil\b|\bnurofen\b|\bmaxigesic\b|\bcombiflam\b/)) {
+        tags.add("ibuprofen");
+        tags.add("nsaid_oral");
+      }
+      if (has(/\bdiclofenac\b|\bcataflam\b|\bvoltaren\b|\bemifenac\b/)) {
+        if (has(/\bemulgel\b|\bgel\b|\bspray\b|\bcream\b|\bpatch\b|\btopical\b/)) {
+          tags.add("diclofenac_topical");
+        } else {
+          tags.add("diclofenac_oral");
+          tags.add("nsaid_oral");
+        }
+      }
+      if (has(/\baceclofenac\b|\bnaproxen\b|\bmefenamic\b|\betoricoxib\b|\bcelecoxib\b|\bmeloxicam\b|\bketoprofen\b|\bpiroxicam\b/)) {
+        tags.add("nsaid_oral");
+      }
+
+      // Aspirin (distinguish low-dose cardiac antiplatelet vs analgesic/effervescent)
+      if (has(/\baspirin\b|\bacetylsalicylic\b|\bdisprin\b|\becosprin\b/)) {
+        tags.add("aspirin");
+        if (has(/\bprotect\b|\blow[- ]dose\b|\b(75|81|100)\s*mg\b/) && !has(/\baspirin c\b|\bdisprin\b|\b(300|325|500)\s*mg\b/)) {
+          tags.add("aspirin_low_dose");
+          tags.add("antiplatelet");
+        } else {
+          tags.add("aspirin_pain");
+          tags.add("nsaid_oral");
+        }
+      }
+
+      // Anticoagulants / Antiplatelets
+      if (has(/\bwarfarin\b|\bcoumadin\b|\bmarevan\b/)) {
+        tags.add("warfarin");
+        tags.add("blood_thinner");
+        tags.add("anticoagulant");
+      }
+      if (has(/\brivaroxaban\b|\bxarelto\b|\broxalto\b/)) {
+        tags.add("rivaroxaban");
+        tags.add("doac");
+        tags.add("blood_thinner");
+        tags.add("anticoagulant");
+      }
+      if (has(/\bapixaban\b|\beliquis\b|\bdabigatran\b|\bpradaxa\b|\bedoxaban\b|\blixiana\b/)) {
+        tags.add("doac");
+        tags.add("blood_thinner");
+        tags.add("anticoagulant");
+      }
+      if (has(/\bclopidogrel\b|\bplavix\b|\bclopilet\b|\bticagrelor\b|\bbrilinta\b|\bprasugrel\b/)) {
+        tags.add("antiplatelet");
+        tags.add("blood_thinner");
+      }
+      if (tags.has("aspirin_low_dose")) {
+        tags.add("blood_thinner");
+      }
+
+      // Diabetes
+      if (has(/\bmetformin\b|\bglucophage\b|\bbigsens\b|\bjanumet\b|\bglycomet\b|\bgalvus met\b|\beucreas\b/)) {
+        tags.add("metformin");
+      }
+      if (has(/\bsitagliptin\b|\bjanuvia\b|\bsitavitae\b|\bjanumet\b/)) {
+        tags.add("sitagliptin");
+        tags.add("dpp4");
+      }
+      if (has(/\bvildagliptin\b|\bgalvus\b|\blinagliptin\b|\btrajenta\b|\bsaxagliptin\b|\bteneligliptin\b/)) {
+        tags.add("dpp4");
+      }
+      if (has(/\bdapagliflozin\b|\bforxiga\b|\bempagliflozin\b|\bjardiance\b|\bcanagliflozin\b/)) {
+        tags.add("sglt2");
+      }
+      if (has(/\bgliclazide\b|\bdiamicron\b|\bglimepiride\b|\bamaryl\b|\bglibenclamide\b/)) {
+        tags.add("sulfonylurea");
+      }
+      if (has(/\bsemaglutide\b|\bozempic\b|\bwegovy\b|\bliraglutide\b|\bvictoza\b|\bsaxenda\b|\bdulaglutide\b|\btrulicity\b|\btirzepatide\b|\bmounjaro\b|\bzepbound\b/)) {
+        tags.add("glp1");
+      }
+      if (has(/\binsulin\b|\blantus\b|\btoujeo\b|\btresiba\b|\bnovorapid\b|\bhumalog\b/)) {
+        tags.add("insulin");
+      }
+
+      // BP / Cardiac / Cholesterol
+      if (has(/\bbisoprolol\b|\bconcor\b|\bbetabloq\b|\bmetoprolol\b|\batenolol\b|\bnebivolol\b|\bcarvedilol\b/)) {
+        tags.add("beta_blocker");
+      }
+      if (has(/\btelmisartan\b|\bmicardis\b|\blosartan\b|\bcozaar\b|\bvalsartan\b|\bexforge\b|\bolmesartan\b|\birbesartan\b|\bcandesartan\b/)) {
+        tags.add("arb");
+        tags.add("raas");
+      }
+      if (has(/\bramipril\b|\blisinopril\b|\benalapril\b|\bperindopril\b|\bcaptopril\b/)) {
+        tags.add("acei");
+        tags.add("raas");
+      }
+      if (has(/\bhydrochlorothiazide\b|\bhct\b|\bplus\b.*\b(bisoprolol|telmisartan|losartan|valsartan)\b|\bfurosemide\b|\btorsemide\b|\bdytor\b|\bindapamide\b/)) {
+        tags.add("diuretic");
+      }
+      if (has(/\bspironolactone\b|\baldactone\b|\beplerenone\b/)) {
+        tags.add("k_sparing_diuretic");
+        tags.add("diuretic");
+      }
+      if (has(/\batorvastatin\b|\blipitor\b|\brosuvastatin\b|\bcrestor\b|\bsimvastatin\b|\bpravastatin\b/)) {
+        tags.add("statin");
+      }
+
+      // GI / Acidity
+      if (has(/\besomeprazole\b|\bnexium\b|\bomeprazole\b|\bpantoprazole\b|\brabeprazole\b|\blansoprazole\b/)) {
+        tags.add("ppi");
+      }
+      if (has(/\bgaviscon\b|\bmaalox\b|\baluminium\b|\baluminum\b|\bsodium alginate\b|\bantacid\b/)) {
+        tags.add("antacid_mineral");
+      }
+
+      // Allergy / Cold / Decongestants
+      if (has(/\bpseudoephedrine\b|\bphenylephrine\b|\bclarinase\b|\blorinase\b|\bfludrex\b|\bpanadol sinus\b|\bpanadol cold\b|\badvil cold\b/)) {
+        tags.add("decongestant");
+      }
+      if (has(/\bcetirizine\b|\bzyrtec\b|\bglotrizine\b|\blevocetirizine\b|\bloratadine\b|\bemilora\b|\bfexofenadine\b|\btelfast\b|\bclarinase\b|\blorinase\b|\bchlorpheniramine\b|\bchlorohistol\b|\bfludrex\b|\bfenistil\b|\bdimetindene\b/)) {
+        tags.add("antihistamine");
+      }
+      if (has(/\bchlorpheniramine\b|\bchlorohistol\b|\bfludrex\b|\bcold & flu night\b|\bfenistil\b|\bdiphenhydramine\b/)) {
+        tags.add("sedating_antihistamine");
+      }
+
+      // Thyroid & Chelatable Antibiotics
+      if (has(/\blevothyroxine\b|\beuthyrox\b|\bthyronorm\b|\beltroxin\b/)) {
+        tags.add("levothyroxine");
+      }
+      if (has(/\bciprofloxacin\b|\blevofloxacin\b|\bmoxifloxacin\b|\bdoxycycline\b|\btetracycline\b/)) {
+        tags.add("chelated_antibiotic");
+      }
+
+      // Vitamins, Minerals & Supplements
+      if (has(/\bvitamin\s*d3?\b|\bcholecalciferol\b|\bvita-d\b|\bquestd\b|\bamerix\b|\bcaltrate\b|\bosteocare\b|\bomega-d3\b|\bpregnacare\b/)) {
+        tags.add("vitamin_d");
+      }
+      if (has(/\bvitamin\s*k2\b|\bmenaquinone\b|\bd3\s*\+\s*k2\b|\bphytonadione\b/)) {
+        tags.add("vitamin_k2");
+      }
+      if (has(/\bmultivitamins?\b|\bcentrum\b|\bwellman\b|\bwellwoman\b|\bpregnacare\b|\bmenopace\b|\bpharmaton\b|\bsupradyn\b|\ba to z\b|\bdaily vits\b/)) {
+        tags.add("multivitamin");
+      }
+      if (has(/\bcalcium\b|\bcaltrate\b|\bosteocare\b|\bcentrum women\b/)) {
+        tags.add("calcium");
+      }
+      if (has(/\biron\b|\bferrous\b|\bferoglobin\b|\bfloradix\b|\bcentrum women\b|\bwellwoman\b|\bpregnacare\b/)) {
+        tags.add("iron");
+      }
+      if (has(/\bmagnesium\b|\bmaalox\b|\bosteocare\b|\bberocca\b/)) {
+        tags.add("magnesium");
+      }
+      if (has(/\bzinc\b|\bosteocare\b|\bberocca\b|\bperfectil\b|\bhair max\b|\bferoglobin\b/)) {
+        tags.add("zinc");
+      }
+      if (has(/\bbiotin\b|\bperfectil\b|\bhair,\s*skin\s*&\s*nails\b|\bhair max\b|\ba to z women\b/)) {
+        tags.add("biotin");
+      }
+      if (has(/\bomega[- ]?3\b|\bfish oil\b|\bepa\s*\+\s*dha\b/)) {
+        tags.add("omega3");
+      }
+      if (has(/\bvitamin\s*e\b|\btocopherol\b/)) {
+        tags.add("vitamin_e");
+      }
+      if (has(/\bginseng\b|\bpharmaton\b|\bwellman\b/)) {
+        tags.add("ginseng");
+      }
+      if (has(/\bkelp\b|\biodine\b/)) {
+        tags.add("iodine_kelp");
+      }
+      if (has(/\bgreen tea\b|\begcg\b/)) {
+        tags.add("green_tea");
+      }
+      if (has(/\bturmeric\b|\bcurcumin\b|\bjointace\b/)) {
+        tags.add("turmeric");
+      }
+      if (has(/\bcaffeine\b|\bpanadol extra\b|\badol extra\b|\badol compound\b|\bprofinal xp\b|\bfludrex\b|\bcold & flu day\b/)) {
+        tags.add("caffeine");
+      }
+
+      return { name: rawName, tags, isPending: Boolean(item?.isPending) };
+    }
+
+    function evaluateSafetyAlerts(itemsList, labsList = [], onlyIncludePending = false) {
+      const profiles = itemsList
+        .map((m) => extractMedTags(m))
+        .filter((p) => p.name);
+
+      const alerts = [];
+      const seenKeys = new Set();
+
+      const addAlert = (key, severity, category, title, items, detail) => {
+        if (seenKeys.has(key)) return;
+        const matched = items.filter(Boolean);
+        if (onlyIncludePending && !matched.some((p) => p.isPending)) return;
+        seenKeys.add(key);
+        alerts.push({
+          severity,
+          category,
+          title,
+          itemNames: [...new Set(matched.map((p) => p.name))],
+          detail,
+        });
+      };
+
+      const withTag = (tag) => profiles.filter((p) => p.tags.has(tag));
+
+      // --- 1. Duplicate Active Ingredient / Therapy Class Checks ---
+      const checkDuplicate = (tag, key, severity, title, detail) => {
+        const list = withTag(tag);
+        if (list.length >= 2) {
+          addAlert(key, severity, "Duplicate Ingredient", title, list, detail);
+        }
+      };
+
+      checkDuplicate(
+        "paracetamol",
+        "dup-paracetamol",
+        "high",
+        "Duplicate Paracetamol (Acetaminophen)",
+        "Two or more products contain paracetamol (often hidden in cold & flu remedies like Fludrex or Panadol Cold & Flu). Check combined daily totals with a pharmacist or doctor to avoid liver injury."
+      );
+      checkDuplicate(
+        "nsaid_oral",
+        "dup-nsaid",
+        "high",
+        "Duplicate Oral NSAIDs",
+        "Combining two oral NSAIDs (e.g., ibuprofen, diclofenac, or high-dose aspirin) increases stomach bleeding and kidney strain risk without extra benefit."
+      );
+      checkDuplicate(
+        "metformin",
+        "dup-metformin",
+        "high",
+        "Duplicate Metformin",
+        "Both items contain metformin (for example Glucophage alongside a combo tablet like Janumet). Confirm your intended total daily dose with your doctor."
+      );
+      checkDuplicate(
+        "sitagliptin",
+        "dup-sitagliptin",
+        "high",
+        "Duplicate Sitagliptin (DPP-4 Inhibitor)",
+        "Multiple products contain sitagliptin (e.g., Januvia + Janumet). Verify whether one replaces the other."
+      );
+      checkDuplicate(
+        "statin",
+        "dup-statin",
+        "high",
+        "Duplicate Statin Cholesterol Therapy",
+        "Two statin medicines are listed (e.g., Lipitor + Crestor). Confirm you are not taking both simultaneously unless specifically instructed."
+      );
+      checkDuplicate(
+        "glp1",
+        "dup-glp1",
+        "high",
+        "Overlapping GLP-1 / GIP-GLP-1 Therapy",
+        "Multiple GLP-1 or GIP/GLP-1 medicines are listed (e.g., Ozempic, Wegovy, Mounjaro, Saxenda). Do not stack these together."
+      );
+      checkDuplicate(
+        "aspirin",
+        "dup-aspirin",
+        "high",
+        "Duplicate Aspirin",
+        "More than one aspirin-containing item is listed (e.g., Aspirin Protect + Aspirin C). Check with your doctor before combining."
+      );
+      checkDuplicate(
+        "decongestant",
+        "dup-decongestant",
+        "warn",
+        "Duplicate Oral Decongestants",
+        "Multiple cold/allergy items contain pseudoephedrine or phenylephrine, which can raise blood pressure, heart rate, and cause jitteriness."
+      );
+      checkDuplicate(
+        "antihistamine",
+        "dup-antihistamine",
+        "warn",
+        "Multiple Antihistamines",
+        "Two or more allergy/antihistamine products are listed. Stacking antihistamines increases drowsiness and dry-mouth side effects."
+      );
+      checkDuplicate(
+        "ppi",
+        "dup-ppi",
+        "warn",
+        "Duplicate Acid Reducers (PPIs)",
+        "More than one proton pump inhibitor (e.g., esomeprazole, omeprazole, pantoprazole) is listed. Confirm with your doctor."
+      );
+      checkDuplicate(
+        "multivitamin",
+        "dup-multivitamin",
+        "warn",
+        "Overlapping Multivitamins",
+        "Taking two comprehensive multivitamins (e.g., Centrum + Wellman/Supradyn) may push fat-soluble vitamins, iron, or zinc above recommended daily levels."
+      );
+      checkDuplicate(
+        "vitamin_d",
+        "dup-vitd",
+        "warn",
+        "Multiple Vitamin D3 Sources",
+        "Several items supply Vitamin D3 (e.g., high-dose QuestD/Vita-D plus a multivitamin or Calcium+D3). Review combined IU per week/day with your doctor and check 25-OH Vitamin D labs."
+      );
+      checkDuplicate(
+        "caffeine",
+        "dup-caffeine",
+        "warn",
+        "Hidden Caffeine Overlap",
+        "Multiple pain or cold remedies contain added caffeine—keep track if you experience palpitations, insomnia, or elevated blood pressure."
+      );
+      checkDuplicate(
+        "opioid",
+        "dup-opioid",
+        "high",
+        "Multiple Opioid / Controlled Pain Items",
+        "More than one opioid/codeine-containing pain medicine is listed. Confirm immediately with your prescribing doctor."
+      );
+
+      // Dual RAAS (2+ ARBs, 2+ ACEi, or ARB + ACEi)
+      const raasList = withTag("raas");
+      if (raasList.length >= 2) {
+        addAlert(
+          "dup-raas",
+          "high",
+          "Drug Class Overlap",
+          "Multiple ARB / ACE-Inhibitor BP Medicines",
+          raasList,
+          "Taking two ARBs or an ARB with an ACE inhibitor increases the risk of high potassium, low blood pressure, and kidney strain. Confirm whether one was switched."
+        );
+      }
+
+      // Multiple non-aspirin blood thinners / antiplatelet + anticoagulant
+      const anticoagulants = withTag("anticoagulant");
+      const antiplatelets = withTag("antiplatelet");
+      if (anticoagulants.length >= 2) {
+        addAlert(
+          "dup-anticoag",
+          "high",
+          "Bleeding Risk",
+          "Multiple Anticoagulant Blood Thinners",
+          anticoagulants,
+          "More than one anticoagulant is listed. Verify urgently with your specialist so doses are not duplicated."
+        );
+      } else if (anticoagulants.length >= 1 && antiplatelets.length >= 1) {
+        addAlert(
+          "combo-anticoag-antiplatelet",
+          "high",
+          "Bleeding Risk",
+          "Anticoagulant + Antiplatelet Combination",
+          [...anticoagulants, ...antiplatelets],
+          "Combining a blood thinner (e.g., Xarelto, warfarin) with aspirin or clopidogrel significantly raises bleeding risk. Confirm that dual therapy is explicitly planned."
+        );
+      }
+
+      // --- 2. Key Drug-Drug & Supplement-Drug Interactions ---
+      const oralNsaids = withTag("nsaid_oral");
+      const topicalDiclo = withTag("diclofenac_topical");
+      const bloodThinners = withTag("blood_thinner");
+      const warfarins = withTag("warfarin");
+      const doacs = withTag("doac");
+      const k2s = withTag("vitamin_k2");
+      const omega3s = withTag("omega3");
+      const vitEs = withTag("vitamin_e");
+      const ginsengs = withTag("ginseng");
+      const turmerics = withTag("turmeric");
+      const lowDoseAspirin = withTag("aspirin_low_dose");
+      const ibuprofens = withTag("ibuprofen");
+      const diuretics = withTag("diuretic");
+      const kSparing = withTag("k_sparing_diuretic");
+      const levothyroxines = withTag("levothyroxine");
+      const bindersForThyroid = [...withTag("calcium"), ...withTag("iron"), ...withTag("magnesium"), ...withTag("antacid_mineral")];
+      const chelatedAbx = withTag("chelated_antibiotic");
+      const bindersForAbx = [...withTag("calcium"), ...withTag("iron"), ...withTag("magnesium"), ...withTag("zinc"), ...withTag("antacid_mineral")];
+      const biotins = withTag("biotin");
+      const kelps = withTag("iodine_kelp");
+      const decongestants = withTag("decongestant");
+      const bpCardiac = [...withTag("beta_blocker"), ...withTag("raas"), ...withTag("diuretic")];
+      const sedatingAntihist = withTag("sedating_antihistamine");
+      const opioids = withTag("opioid");
+
+      if (oralNsaids.length && bloodThinners.length) {
+        const distinct = new Set([...oralNsaids, ...bloodThinners]);
+        if (distinct.size >= 2) {
+          addAlert(
+            "int-nsaid-bt",
+            "high",
+            "Drug Interaction",
+            "Oral NSAID + Blood Thinner Bleeding Risk",
+            [...distinct],
+            "Painkillers like ibuprofen, diclofenac, or high-dose aspirin markedly raise stomach and internal bleeding risk when taken with blood thinners. Ask your doctor about safer alternatives."
+          );
+        }
+      }
+
+      if (ibuprofens.length && lowDoseAspirin.length) {
+        addAlert(
+          "int-ibu-asa",
+          "warn",
+          "Drug Interaction",
+          "Ibuprofen May Reduce Low-Dose Aspirin Protection",
+          [...ibuprofens, ...lowDoseAspirin],
+          "Ibuprofen can interfere with the heart-protective antiplatelet effect of low-dose aspirin and increases stomach irritation. Ask a pharmacist about timing or alternatives."
+        );
+      }
+
+      if (oralNsaids.length && (raasList.length || diuretics.length)) {
+        addAlert(
+          "int-nsaid-bp",
+          "high",
+          "Kidney / BP Risk",
+          "Oral NSAID with Blood Pressure / Diuretic Meds",
+          [...oralNsaids, ...raasList, ...diuretics],
+          "NSAIDs (ibuprofen, diclofenac) can blunt blood pressure control and put extra strain on the kidneys—especially when combined with ARBs/ACE inhibitors and/or diuretics."
+        );
+      }
+
+      if (topicalDiclo.length && oralNsaids.length) {
+        addAlert(
+          "int-topical-nsaid",
+          "info",
+          "Overlap Note",
+          "Topical Diclofenac Gel + Oral NSAID",
+          [...topicalDiclo, ...oralNsaids],
+          "Topical diclofenac gel absorbs much less than tablets, but avoid using large amounts over wide areas alongside oral NSAIDs without doctor guidance."
+        );
+      }
+
+      if (kSparing.length && raasList.length) {
+        addAlert(
+          "int-k-sparing-raas",
+          "warn",
+          "Electrolyte Caution",
+          "Potassium-Sparing Diuretic + ARB/ACE-Inhibitor",
+          [...kSparing, ...raasList],
+          "Combining spironolactone with telmisartan/losartan/valsartan (or ACEi) can elevate blood potassium levels. Routine potassium and kidney labs are usually recommended."
+        );
+      }
+
+      if (k2s.length && warfarins.length) {
+        addAlert(
+          "int-k2-warfarin",
+          "high",
+          "Supplement–Drug Interaction",
+          "Vitamin K2 Can Reduce Warfarin Effectiveness",
+          [...k2s, ...warfarins],
+          "Vitamin K2 directly counteracts warfarin and can lower INR. Do not start or change K2 supplements without speaking to your anticoagulation clinic/doctor."
+        );
+      } else if (k2s.length && doacs.length) {
+        addAlert(
+          "info-k2-doac",
+          "info",
+          "Supplement Note",
+          "Vitamin K2 Listed with a Non-Warfarin Anticoagulant (DOAC)",
+          [...k2s, ...doacs],
+          "Vitamin K2 mainly antagonizes warfarin (not DOACs like rivaroxaban, apixaban, or dabigatran), so it does not usually alter DOAC INR—still confirm supplements with your doctor."
+        );
+      }
+
+      if (omega3s.length && bloodThinners.length) {
+        addAlert(
+          "int-omega3-bt",
+          "warn",
+          "Supplement–Drug Interaction",
+          "Omega-3 Fish Oil + Blood Thinner",
+          [...omega3s, ...bloodThinners],
+          "Higher doses of fish oil (EPA/DHA) can modestly add to bruising or bleeding tendency when taken with anticoagulants or antiplatelets. Confirm your dose with your doctor."
+        );
+      }
+
+      if ((vitEs.length || turmerics.length || ginsengs.length) && bloodThinners.length) {
+        addAlert(
+          "int-herb-bt",
+          "warn",
+          "Supplement–Drug Interaction",
+          "Herbal / Vitamin E Supplement + Blood Thinner",
+          [...vitEs, ...turmerics, ...ginsengs, ...bloodThinners],
+          "Vitamin E, turmeric/curcumin, or ginseng may increase bleeding risk (or alter warfarin INR) when combined with blood thinners. Review with your physician."
+        );
+      }
+
+      if (levothyroxines.length && bindersForThyroid.length) {
+        addAlert(
+          "int-thyroid-minerals",
+          "warn",
+          "Timing / Spacing",
+          "Separate Thyroid Medicine from Minerals & Antacids",
+          [...levothyroxines, ...bindersForThyroid],
+          "Calcium, iron, magnesium, and antacids can bind levothyroxine in the gut and lower its absorption. Typically separate them by at least 4 hours."
+        );
+      }
+
+      if (chelatedAbx.length && bindersForAbx.length) {
+        addAlert(
+          "int-abx-minerals",
+          "warn",
+          "Timing / Spacing",
+          "Separate Minerals / Antacids from Certain Antibiotics",
+          [...chelatedAbx, ...bindersForAbx],
+          "Calcium, iron, magnesium, zinc, and antacids can block absorption of antibiotics like ciprofloxacin, levofloxacin, or doxycycline. Ask a pharmacist how many hours to space them."
+        );
+      }
+
+      if (kelps.length && levothyroxines.length) {
+        addAlert(
+          "int-kelp-thyroid",
+          "warn",
+          "Supplement–Drug Interaction",
+          "Kelp / Iodine Supplement with Thyroid Medicine",
+          [...kelps, ...levothyroxines],
+          "Extra iodine from kelp supplements can interfere with thyroid stability and levothyroxine dosing. Confirm with your endocrinologist or GP."
+        );
+      }
+
+      if (biotins.length) {
+        addAlert(
+          "info-biotin-labs",
+          "info",
+          "Lab Interference",
+          "Biotin Can Affect Thyroid & Cardiac Lab Tests",
+          biotins,
+          "Supplements containing biotin (e.g., hair/skin/nails formulas) can skew certain blood tests—especially TSH/thyroid panels and troponin. Let your doctor/lab know before blood draws."
+        );
+      }
+
+      if (decongestants.length && bpCardiac.length) {
+        addAlert(
+          "int-decongestant-bp",
+          "warn",
+          "Condition / Drug Caution",
+          "Oral Decongestant with Blood Pressure / Cardiac Meds",
+          [...decongestants, ...bpCardiac],
+          "Cold/sinus decongestants containing pseudoephedrine or phenylephrine can raise blood pressure and heart rate. Ask a pharmacist for BP-safe relief."
+        );
+      }
+
+      if (opioids.length && sedatingAntihist.length) {
+        addAlert(
+          "int-opioid-sedating",
+          "warn",
+          "Sedation Risk",
+          "Codeine / Opioid + Sedating Antihistamine",
+          [...opioids, ...sedatingAntihist],
+          "Combining these can cause significant drowsiness and impaired alertness—avoid driving until reviewed by a doctor or pharmacist."
+        );
+      }
+
+      // --- 3. Lab Flag Cross-Checks (only when rendering full record alerts) ---
+      if (!onlyIncludePending && Array.isArray(labsList) && labsList.length) {
+        const highCreat = labsList.some((l) => /creatinine/i.test(l.test) && l.flag === "High");
+        const lowEgfr = labsList.some((l) => /egfr|gfr/i.test(l.test) && l.flag === "Low");
+        if (highCreat || lowEgfr) {
+          const renalMeds = [...withTag("metformin"), ...withTag("nsaid_oral")];
+          if (renalMeds.length) {
+            addAlert(
+              "lab-renal",
+              "info",
+              "Lab Cross-Check",
+              "Flagged Kidney Lab on File — Review Meds",
+              renalMeds,
+              "A High Creatinine or Low eGFR flag is saved in your labs. Ask your doctor to verify NSAID avoidance and check metformin dosing against your current kidney function."
+            );
+          }
+        }
+
+        const highK = labsList.some((l) => /potassium|\bk\+/i.test(l.test) && l.flag === "High");
+        if (highK && (raasList.length || kSparing.length)) {
+          addAlert(
+            "lab-potassium",
+            "high",
+            "Lab Cross-Check",
+            "High Potassium Lab with RAAS / Spironolactone",
+            [...raasList, ...kSparing],
+            "A High Potassium flag is saved on file alongside blood pressure/diuretic medicines that can raise potassium further. Flag this to your doctor promptly."
+          );
+        }
+
+        const highVitD = labsList.some((l) => /vitamin\s*d|25[- ]?oh/i.test(l.test) && l.flag === "High");
+        if (highVitD && withTag("vitamin_d").length) {
+          addAlert(
+            "lab-vitd",
+            "warn",
+            "Lab Cross-Check",
+            "High Vitamin D Lab on File",
+            withTag("vitamin_d"),
+            "Your saved labs show a High Vitamin D flag. Review whether your current Vitamin D3 supplement dose should be adjusted with your doctor."
+          );
+        }
+
+        const highLiver = labsList.some((l) => /\b(alt|ast|sgpt|sgot|liver)\b/i.test(l.test) && l.flag === "High");
+        if (highLiver) {
+          const liverMeds = [...withTag("paracetamol"), ...withTag("statin"), ...withTag("green_tea")];
+          if (liverMeds.length) {
+            addAlert(
+              "lab-liver",
+              "warn",
+              "Lab Cross-Check",
+              "Elevated Liver Test Flag on File",
+              liverMeds,
+              "A High ALT/AST flag is saved in your labs. Confirm safe dosing for paracetamol, statins, or concentrated green tea extract with your physician."
+            );
+          }
+        }
+      }
+
+      const rank = { high: 0, warn: 1, info: 2 };
+      alerts.sort((a, b) => rank[a.severity] - rank[b.severity]);
+      return alerts;
+    }
+
+    function renderSafetyAlerts() {
+      const alerts = evaluateSafetyAlerts(meds, labs, false);
+      const listEl = document.getElementById("liveAlertsList");
+      const pillEl = document.getElementById("liveAlertsSummaryPill");
+      const iconEl = document.getElementById("liveAlertsIcon");
+      const statCard = document.getElementById("statAlertsCard");
+      const statVal = document.getElementById("statAlerts");
+
+      const highCount = alerts.filter((a) => a.severity === "high").length;
+      const warnCount = alerts.filter((a) => a.severity === "warn").length;
+      const actionableCount = highCount + warnCount;
+
+      statVal.textContent = alerts.length;
+      statCard.classList.remove("has-high", "has-warn", "all-clear");
+      iconEl.classList.remove("warn", "ok");
+
+      if (highCount > 0) {
+        statCard.classList.add("has-high");
+        iconEl.textContent = "!";
+        pillEl.className = "pill pill-high";
+        pillEl.textContent = `${highCount} high priority • ${warnCount} caution`;
+      } else if (warnCount > 0) {
+        statCard.classList.add("has-warn");
+        iconEl.classList.add("warn");
+        iconEl.textContent = "!";
+        pillEl.className = "pill pill-warn";
+        pillEl.textContent = `${warnCount} caution alert${warnCount > 1 ? "s" : ""}`;
+      } else if (alerts.length > 0) {
+        statCard.classList.add("all-clear");
+        iconEl.classList.add("ok");
+        iconEl.textContent = "i";
+        pillEl.className = "pill pill-info";
+        pillEl.textContent = `${alerts.length} monitoring note${alerts.length > 1 ? "s" : ""}`;
+      } else {
+        statCard.classList.add("all-clear");
+        iconEl.classList.add("ok");
+        iconEl.textContent = "✓";
+        pillEl.className = "pill pill-normal";
+        pillEl.textContent = meds.length ? "No rule-based overlaps found" : "Waiting for items";
+      }
+
+      if (!meds.length) {
+        listEl.innerHTML = `<div class="alert-item ok"><div class="alert-body">Add your medications, vitamins, or supplements below to automatically check for duplicate ingredients and key interactions.</div></div>`;
+        return;
+      }
+
+      if (!alerts.length) {
+        listEl.innerHTML = `<div class="alert-item ok"><div class="alert-head"><span>All Clear (Common Rule Checks)</span></div><div class="alert-body">No common duplicate ingredients or major preset supplement–drug alerts were flagged across your ${meds.length} saved item(s). Run the full GP Safety Check below for deeper clinical context.</div></div>`;
+        return;
+      }
+
+      listEl.innerHTML = alerts
+        .map((a) => {
+          const sevBadge =
+            a.severity === "high"
+              ? '<span class="pill pill-high">High Priority</span>'
+              : a.severity === "warn"
+              ? '<span class="pill pill-warn">Caution</span>'
+              : '<span class="pill pill-info">Info / Lab Note</span>';
+          const itemsLabel = a.itemNames.length
+            ? `<div class="alert-items-tag">Involved: ${a.itemNames.map(escHtml).join("  •  ")}</div>`
+            : "";
+          return `
+            <div class="alert-item ${a.severity}">
+              <div class="alert-head">
+                ${sevBadge}
+                <span>${escHtml(a.title)}</span>
+              </div>
+              ${itemsLabel}
+              <div class="alert-body">${escHtml(a.detail)}</div>
+            </div>
+          `;
+        })
+        .join("");
+
+      return actionableCount;
+    }
+
+    function updatePreviewAlertsFor(inputEl, containerEl, doseInputEl) {
+      const val = inputEl.value.trim();
+      if (!val || val.length < 3) {
+        containerEl.innerHTML = "";
+        return;
+      }
+      const pendingItem = {
+        name: val,
+        dose: doseInputEl ? doseInputEl.value.trim() : "",
+        isPending: true,
+      };
+      const matches = evaluateSafetyAlerts([...meds, pendingItem], labs, true);
+      if (!matches.length) {
+        containerEl.innerHTML = "";
+        return;
+      }
+      containerEl.innerHTML = matches
+        .slice(0, 4)
+        .map((a) => {
+          const prefix = a.severity === "high" ? "⚠ High:" : a.severity === "warn" ? "⚡ Caution:" : "ℹ Note:";
+          const others = a.itemNames.filter((n) => n !== val);
+          const withTxt = others.length ? ` (with ${others.map(escHtml).join(", ")})` : "";
+          return `<div class="preview-alert-chip ${a.severity}"><strong>${prefix} ${escHtml(a.title)}</strong>${withTxt}</div>`;
+        })
+        .join("");
+    }
+
     function showAuth() {
       authScreen.style.display = "block";
       entryScreen.style.display = "none";
@@ -1250,6 +2135,17 @@
       renderEvents();
       renderShareLinks();
       updateStats();
+      renderSafetyAlerts();
+      updatePreviewAlertsFor(
+        document.getElementById("medName"),
+        document.getElementById("medPreviewAlerts"),
+        document.getElementById("medDose")
+      );
+      updatePreviewAlertsFor(
+        document.getElementById("newItem"),
+        document.getElementById("newItemPreviewAlerts"),
+        null
+      );
     }
 
     async function saveProfile() {
@@ -1310,6 +2206,10 @@
       await sb.from("share_links").update({ is_active: false }).eq("token", token);
       await loadUserData();
     };
+
+    document.getElementById("statAlertsCard").addEventListener("click", () => {
+      document.getElementById("liveAlertsSection").scrollIntoView({ behavior: "smooth", block: "start" });
+    });
 
     document.getElementById("createShareBtn").addEventListener("click", async () => {
       const status = document.getElementById("shareStatus");
@@ -1384,7 +2284,7 @@
       await loadUserData();
     };
 
-    // Smart Ranked Autocomplete (brand, active ingredient, or condition + keyboard navigation)
+    // Smart Ranked Autocomplete (brand, active ingredient, or condition + keyboard navigation + live overlap preview)
     function searchMedicines(query) {
       const q = query.trim().toLowerCase();
       if (!q) return [];
@@ -1405,7 +2305,7 @@
       return scored.slice(0, 15).map((x) => x.item);
     }
 
-    function attachMedicineAutocomplete(inputEl, boxEl, hintEl, typeSelectEl) {
+    function attachMedicineAutocomplete(inputEl, boxEl, hintEl, previewEl, typeSelectEl, doseInputEl) {
       let currentMatches = [];
       let activeIndex = -1;
 
@@ -1418,6 +2318,7 @@
         inputEl.value = m.brand;
         if (typeSelectEl && m.type) typeSelectEl.value = m.type;
         if (hintEl) hintEl.textContent = `Active ingredient: ${m.salt} • ${m.category}`;
+        if (previewEl) updatePreviewAlertsFor(inputEl, previewEl, doseInputEl);
         hideBox();
       }
 
@@ -1432,6 +2333,7 @@
       inputEl.addEventListener("input", () => {
         const q = inputEl.value.trim();
         if (hintEl) hintEl.textContent = "";
+        if (previewEl) updatePreviewAlertsFor(inputEl, previewEl, doseInputEl);
         if (!q) {
           currentMatches = [];
           hideBox();
@@ -1461,6 +2363,10 @@
           .join("");
         boxEl.style.display = "block";
       });
+
+      if (doseInputEl && previewEl) {
+        doseInputEl.addEventListener("input", () => updatePreviewAlertsFor(inputEl, previewEl, doseInputEl));
+      }
 
       inputEl.addEventListener("keydown", (e) => {
         if (boxEl.style.display === "none" || !currentMatches.length) return;
@@ -1495,17 +2401,23 @@
     }
 
     const medNameInput = document.getElementById("medName");
+    const medDoseInput = document.getElementById("medDose");
     const medSaltHint = document.getElementById("medSaltHint");
+    const medPreviewAlerts = document.getElementById("medPreviewAlerts");
     attachMedicineAutocomplete(
       medNameInput,
       document.getElementById("brandSuggestions"),
       medSaltHint,
-      document.getElementById("medType")
+      medPreviewAlerts,
+      document.getElementById("medType"),
+      medDoseInput
     );
     attachMedicineAutocomplete(
       document.getElementById("newItem"),
       document.getElementById("newItemSuggestions"),
       document.getElementById("newItemSaltHint"),
+      document.getElementById("newItemPreviewAlerts"),
+      null,
       null
     );
 
@@ -1516,7 +2428,7 @@
       const { error } = await sb.from("medications").insert({
         user_id: currentUser.id,
         name,
-        dose: document.getElementById("medDose").value.trim(),
+        dose: medDoseInput.value.trim(),
         freq: document.getElementById("medFreq").value.trim(),
         type: document.getElementById("medType").value,
         start_date: normalizeDate(document.getElementById("medStart").value),
@@ -1524,7 +2436,8 @@
       if (error) return alert(`Could not save item: ${error.message}`);
       medNameInput.value = "";
       medSaltHint.textContent = "";
-      document.getElementById("medDose").value = "";
+      medPreviewAlerts.innerHTML = "";
+      medDoseInput.value = "";
       document.getElementById("medFreq").value = "";
       document.getElementById("medStart").value = "";
       await loadUserData();
@@ -1750,12 +2663,25 @@
       const historyNotes = document.getElementById("historyNotes").value.trim();
       if (!meds.length && !events.length && !newItem) return alert("Please add at least one medication, supplement, symptom/disease event, or new item.");
 
-      resultBox.textContent = "Running chronic-care & GP safety check...";
+      const instantList = evaluateSafetyAlerts(
+        newItem ? [...meds, { name: newItem, isPending: true }] : meds,
+        labs,
+        false
+      );
+      const instantHeader = instantList.length
+        ? `INSTANT RULE-BASED FLAGS (${instantList.length}):\n` +
+          instantList.map((a) => `- [${a.severity.toUpperCase()}] ${a.title} (${a.itemNames.join(", ")})`).join("\n") +
+          "\n\n----------------------------------------\n\n"
+        : "";
+
+      resultBox.textContent = `${instantHeader}Running chronic-care & GP safety check...`;
       try {
         const res = await fetch("/api/analyze", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ patient, meds, events, labs, newItem, historyNotes }) });
         const data = await res.json();
-        resultBox.textContent = data.result || data.error || "Unable to generate report.";
-      } catch { resultBox.textContent = "Network error. Please try again."; }
+        resultBox.textContent = `${instantHeader}${data.result || data.error || "Unable to generate report."}`;
+      } catch {
+        resultBox.textContent = `${instantHeader}Network error. Please try again.`;
+      }
     });
 
     document.getElementById("printBtn").addEventListener("click", () => window.print());
