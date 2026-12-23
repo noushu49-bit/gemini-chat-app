@@ -873,6 +873,105 @@
       line-height: 1.5;
       color: #1e293b;
     }
+    /* Daily Schedule & Refill Tracker */
+    .sched-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      margin: -2px 0 14px;
+    }
+    .sched-bar-label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #334155;
+      margin-right: 4px;
+    }
+    .sched-pill {
+      display: inline-flex;
+      margin: 0;
+      cursor: pointer;
+    }
+    .sched-pill input {
+      display: none;
+    }
+    .sched-pill span {
+      display: inline-block;
+      padding: 6px 13px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: #fff;
+      color: var(--muted);
+      font-size: 0.8rem;
+      font-weight: 600;
+      transition: all 0.15s ease;
+    }
+    .sched-pill span:hover {
+      border-color: var(--primary);
+      color: var(--primary-deeper);
+    }
+    .sched-pill input:checked + span {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+      box-shadow: 0 2px 6px rgba(13, 148, 136, 0.25);
+    }
+    .sched-overview {
+      margin-top: 18px;
+      padding: 16px;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+    }
+    .sched-overview-title {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 10px;
+    }
+    .refill-alert-box {
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+      border-left: 4px solid #d97706;
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      font-size: 0.82rem;
+      color: var(--warn-text);
+    }
+    .refill-alert-box.overdue {
+      background: var(--danger-soft);
+      border-color: var(--danger-border);
+      border-left-color: var(--danger);
+      color: #991b1b;
+    }
+    .sched-cols {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+    .sched-col {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px;
+    }
+    .sched-col h4 {
+      margin: 0 0 8px;
+      font-size: 0.82rem;
+      color: var(--primary-deeper);
+    }
+    .sched-entry {
+      padding: 6px 0;
+      border-bottom: 1px solid #f1f5f9;
+      font-size: 0.8rem;
+      line-height: 1.4;
+    }
+    .sched-entry:last-child { border-bottom: none; }
+    .sched-entry small { color: var(--muted); display: block; }
+    @media (max-width: 780px) {
+      .sched-cols { grid-template-columns: 1fr; }
+    }
     @media (max-width: 780px) {
       .auth-split { grid-template-columns: 1fr; }
       .auth-hero { padding: 28px 24px; }
@@ -1127,8 +1226,29 @@
           <label for="medStopped">Stopped Date</label>
           <input id="medStopped" type="date" />
         </div>
+        <div>
+          <label for="medMealTiming">Food Timing</label>
+          <select id="medMealTiming">
+            <option value="">Not specified</option>
+            <option value="Before food">Before food</option>
+            <option value="After food">After food</option>
+            <option value="With food">With food</option>
+            <option value="Empty stomach">Empty stomach</option>
+            <option value="Anytime">Anytime</option>
+          </select>
+        </div>
+        <div>
+          <label for="medRefillDate">Refill Reminder Date</label>
+          <input id="medRefillDate" type="date" />
+        </div>
       </div>
-      <div class="actions no-print" style="margin-top:0;">
+      <div class="sched-bar no-print">
+        <span class="sched-bar-label">Daily Schedule:</span>
+        <label class="sched-pill"><input type="checkbox" name="medScheduleSlot" value="Morning" /><span>Morning</span></label>
+        <label class="sched-pill"><input type="checkbox" name="medScheduleSlot" value="Afternoon" /><span>Afternoon</span></label>
+        <label class="sched-pill"><input type="checkbox" name="medScheduleSlot" value="Night" /><span>Night</span></label>
+      </div>
+      <thead><tr><th>Name</th><th<tbody id="medTableBody"></tbody>>Dose</th><th>Frequency</th><th>Schedule / Refill</th><th>Type</th><th>Started</th><th>Status</th><th class="no-print">Actions</th></tr></thead>
         <button id="addMedBtn">+ Add Item</button>
         <button id="cancelMedEditBtn" type="button" class="secondary" style="display:none;">Cancel Edit</button>
       </div>
@@ -1139,6 +1259,11 @@
           </thead>
           <tbody id="medTableBody"></tbody>
         </table>
+      </div>
+      <div class="sched-overview" id="dailyScheduleBox">
+        <div class="sched-overview-title">Daily Medicine Schedule &amp; Refill Reminders (Active Items)</div>
+        <div id="refillAlertsArea"></div>
+        <div class="sched-cols" id="dailyScheduleCols"></div>
       </div>
     </section>
 
@@ -2498,6 +2623,7 @@ checkAllergyMatches(withTag, profiles, addAlert);
       events = eRes.data || [];
       shareLinks = sRes.data || [];
       renderMeds();
+      renderDailySchedule();
       renderLabs();
       renderLabTrendChart();
       renderEvents();
@@ -2601,7 +2727,7 @@ checkAllergyMatches(withTag, profiles, addAlert);
     function renderMeds() {
       const tbody = document.getElementById("medTableBody");
       if (!meds.length) {
-        tbody.innerHTML = '<tr><td colspan="7" style="color:#64748b;">No medications or supplements saved yet.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="8" style="color:#64748b;">No medications or supplements saved yet.</td></tr>';
         return;
       }
       const sorted = [...meds].sort((a, b) => Number(isMedActive(b)) - Number(isMedActive(a)));
@@ -2612,25 +2738,23 @@ checkAllergyMatches(withTag, profiles, addAlert);
           const statusHtml = active
             ? '<span class="pill pill-active">Active</span>'
             : `<span class="pill pill-stopped">Stopped</span>${m.stopped_date ? `<div style="font-size:0.72rem;color:#64748b;margin-top:2px;">${escHtml(m.stopped_date)}</div>` : ""}`;
+          const schedParts = [];
+          if (m.schedule_times) schedParts.push(`<div><strong>${escHtml(m.schedule_times.split(",").map((s) => s.trim()).filter(Boolean).join(" • "))}</strong></div>`);
+          if (m.meal_timing) schedParts.push(`<div style="font-size:0.74rem;color:#475569;">${escHtml(m.meal_timing)}</div>`);
+          if (m.refill_date) {
+            const diff = active ? daysUntilDate(m.refill_date) : null;
+            let refillBadge = "";
+            if (diff !== null) {
+              if (diff < 0) refillBadge = ` <span class="pill pill-high">Overdue ${Math.abs(diff)}d</span>`;
+              else if (diff === 0) refillBadge = ` <span class="pill pill-high">Today</span>`;
+              else if (diff <= 7) refillBadge = ` <span class="pill pill-warn">In ${diff}d</span>`;
+            }
+            schedParts.push(`<div style="font-size:0.73rem;color:#475569;margin-top:2px;">Refill: ${escHtml(m.refill_date)}${refillBadge}</div>`);
+          }
+          const schedHtml = schedParts.length ? schedParts.join("") : "-";
           const toggleLabel = active ? "Stop" : "Restart";
           const toggleCls = active ? "mini-btn mini-stop" : "mini-btn";
-          return `
-            <tr class="${rowCls}">
-              <td><strong>${escHtml(m.name)}</strong></td>
-              <td>${escHtml(m.dose || "-")}</td>
-              <td>${escHtml(m.freq || "-")}</td>
-              <td><span class="${typeBadgeClass(m.type)}">${escHtml(m.type || "Prescription")}</span></td>
-              <td>${escHtml(m.start_date || "-")}</td>
-              <td>${statusHtml}</td>
-              <td class="no-print">
-                <div class="row-actions">
-                  <button type="button" class="mini-btn" onclick="editMed('${escHtml(m.id)}')">Edit</button>
-                  <button type="button" class="${toggleCls}" onclick="toggleMedStatus('${escHtml(m.id)}')">${toggleLabel}</button>
-                  <button type="button" class="danger" onclick="deleteRow('medications','${escHtml(m.id)}')">Remove</button>
-                </div>
-              </td>
-            </tr>
-          `;
+          return `<tr class="${rowCls}"><td><strong>${escHtml(m.name)}</strong></td><td>${escHtml(m.dose || "-")}</td><td>${escHtml(m.freq || "-")}</td><td>${schedHtml}</td><td><span class="${typeBadgeClass(m.type)}">${escHtml(m.type || "Prescription")}</span></td><td>${escHtml(m.start_date || "-")}</td><td>${statusHtml}</td><td class="no-print"><div class="row-actions"><button type="button" class="mini-btn" onclick="editMed('${escHtml(m.id)}')">Edit</button><button type="button" class="${toggleCls}" onclick="toggleMedStatus('${escHtml(m.id)}')">${toggleLabel}</button><button type="button" class="danger" onclick="deleteRow('medications','${escHtml(m.id)}')">Remove</button></div></td></tr>`;
         })
         .join("");
     }
@@ -2676,6 +2800,9 @@ checkAllergyMatches(withTag, profiles, addAlert);
       const isStopped = document.getElementById("medStatus").value === "Stopped";
       document.getElementById("medStoppedWrap").style.display = isStopped ? "block" : "none";
       if (!isStopped) document.getElementById("medStopped").value = "";
+document.getElementById("medMealTiming").value = "";
+      document.getElementById("medRefillDate").value = "";
+      setSelectedScheduleSlots("");
       updatePreviewAlertsFor(
         document.getElementById("medName"),
         document.getElementById("medPreviewAlerts"),
@@ -2725,6 +2852,9 @@ checkAllergyMatches(withTag, profiles, addAlert);
       document.getElementById("medStart").value = m.start_date || "";
       document.getElementById("medStatus").value = isMedActive(m) ? "Active" : "Stopped";
       document.getElementById("medStopped").value = m.stopped_date || "";
+      document.getElementById("medMealTiming").value = m.meal_timing || "";
+      document.getElementById("medRefillDate").value = m.refill_date || "";
+      setSelectedScheduleSlots(m.schedule_times || "");
       syncStoppedDateField();
       document.getElementById("addMedBtn").textContent = "Save Changes";
       document.getElementById("cancelMedEditBtn").style.display = "inline-block";
@@ -2925,6 +3055,9 @@ checkAllergyMatches(withTag, profiles, addAlert);
         start_date: normalizeDate(document.getElementById("medStart").value),
         status,
         stopped_date: stoppedDate,
+        schedule_times: getSelectedScheduleSlots().join(", "),
+        meal_timing: document.getElementById("medMealTiming").value,
+        refill_date: normalizeDate(document.getElementById("medRefillDate").value),
       };
       const { error } = editingMedId !== null
         ? await sb.from("medications").update(payload).eq("id", editingMedId)
@@ -3879,6 +4012,84 @@ document.getElementById("allergies").addEventListener("input", () => {
         statusEl.textContent = `Scan failed: ${err.message || "Network error"}`;
       }
     });
+    // ---- Daily Medicine Schedule & Refill Tracker Helpers ----
+    function getSelectedScheduleSlots() {
+      return [...document.querySelectorAll('input[name="medScheduleSlot"]:checked')].map((el) => el.value);
+    }
+
+    function setSelectedScheduleSlots(csv) {
+      const picked = new Set(String(csv || "").split(",").map((s) => s.trim()).filter(Boolean));
+      document.querySelectorAll('input[name="medScheduleSlot"]').forEach((el) => {
+        el.checked = picked.has(el.value);
+      });
+    }
+
+    function daysUntilDate(dateStr) {
+      const m = String(dateStr || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (!m) return null;
+      const now = new Date();
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const target = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+      return Math.round((target - today) / 86400000);
+    }
+
+    function renderDailySchedule() {
+      const alertsEl = document.getElementById("refillAlertsArea");
+      const colsEl = document.getElementById("dailyScheduleCols");
+      if (!alertsEl || !colsEl) return;
+
+      const activeMeds = meds.filter(isMedActive);
+
+      // Refill reminders due within 7 days or overdue
+      const dueItems = activeMeds
+        .filter((m) => m.refill_date)
+        .map((m) => ({ med: m, diff: daysUntilDate(m.refill_date) }))
+        .filter((x) => x.diff !== null && x.diff <= 7)
+        .sort((a, b) => a.diff - b.diff);
+
+      if (dueItems.length) {
+        const hasOverdue = dueItems.some((x) => x.diff <= 0);
+        const rows = dueItems
+          .map(({ med, diff }) => {
+            const label = diff < 0
+              ? `Overdue by ${Math.abs(diff)} day(s)`
+              : diff === 0
+              ? "Due TODAY"
+              : `Due in ${diff} day(s)`;
+            return `<div>• <strong>${escHtml(med.name)}</strong>${med.dose ? ` (${escHtml(med.dose)})` : ""} — ${escHtml(med.refill_date)} (<strong>${label}</strong>)</div>`;
+          })
+          .join("");
+        alertsEl.innerHTML = `<div class="refill-alert-box ${hasOverdue ? "overdue" : ""}"><div style="font-weight:700;margin-bottom:4px;">Refill Reminder${dueItems.length > 1 ? "s" : ""} (${dueItems.length})</div>${rows}</div>`;
+      } else {
+        alertsEl.innerHTML = "";
+      }
+
+      // Morning / Afternoon / Night grouped overview
+      const slots = [
+        { key: "Morning", title: "Morning" },
+        { key: "Afternoon", title: "Afternoon" },
+        { key: "Night", title: "Night" },
+      ];
+      colsEl.innerHTML = slots
+        .map(({ key, title }) => {
+          const list = activeMeds.filter((m) =>
+            String(m.schedule_times || "")
+              .split(",")
+              .map((s) => s.trim().toLowerCase())
+              .includes(key.toLowerCase())
+          );
+          const body = list.length
+            ? list
+                .map((m) => {
+                  const meta = [m.dose, m.meal_timing].filter(Boolean).join(" • ");
+                  return `<div class="sched-entry"><strong>${escHtml(m.name)}</strong>${meta ? `<small>${escHtml(meta)}</small>` : ""}</div>`;
+                })
+                .join("")
+            : `<div style="font-size:0.78rem;color:#94a3b8;">No items marked for ${title.toLowerCase()}.</div>`;
+          return `<div class="sched-col"><h4>${title}</h4>${body}</div>`;
+        })
+        .join("");
+    }
     document.getElementById("printBtn").addEventListener("click", () => window.print());
 
     // Initialize Supabase from backend config
