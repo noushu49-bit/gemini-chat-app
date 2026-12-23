@@ -678,7 +678,25 @@
     .pill-normal, .pill-active { background: var(--success-soft); color: var(--success); }
     .pill-warn { background: var(--warn-bg); color: var(--warn-text); }
     .pill-info { background: var(--info-soft); color: var(--info); }
-
+.pill-stopped { background: #e2e8f0; color: #475569; }
+    tr.row-stopped { background: #f8fafc; opacity: 0.78; }
+    tr.row-stopped strong { text-decoration: line-through; text-decoration-color: #94a3b8; }
+    .row-actions { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+    button.mini-btn {
+      background: #fff;
+      color: var(--primary-deeper);
+      border: 1px solid var(--border-strong);
+      padding: 4px 8px;
+      font-size: 0.76rem;
+      box-shadow: none;
+    }
+    button.mini-btn:hover { background: var(--primary-soft); border-color: var(--primary); filter: none; }
+    button.mini-stop {
+      background: var(--warn-bg);
+      color: var(--warn-text);
+      border: 1px solid var(--warn-border);
+    }
+    button.mini-stop:hover { filter: brightness(0.98); border-color: #f59e0b; background: var(--warn-bg); }
     .status {
       margin-top: 10px;
       font-size: 0.85rem;
@@ -943,12 +961,26 @@
           </select>
         </div>
         <div><label for="medStart">Start Date</label><input id="medStart" type="date" /></div>
+        <div>
+          <label for="medStatus">Status</label>
+          <select id="medStatus">
+            <option value="Active">Active</option>
+            <option value="Stopped">Stopped</option>
+          </select>
+        </div>
+        <div id="medStoppedWrap" style="display:none;">
+          <label for="medStopped">Stopped Date</label>
+          <input id="medStopped" type="date" />
+        </div>
       </div>
-      <div class="no-print"><button id="addMedBtn">+ Add Item</button></div>
+      <div class="actions no-print" style="margin-top:0;">
+        <button id="addMedBtn">+ Add Item</button>
+        <button id="cancelMedEditBtn" type="button" class="secondary" style="display:none;">Cancel Edit</button>
+      </div>
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th>Name</th><th>Dose</th><th>Frequency</th><th>Type</th><th>Started</th><th class="no-print"></th></tr>
+            <tr><th>Name</th><th>Dose</th><th>Frequency</th><th>Type</th><th>Started</th><th>Status</th><th class="no-print">Actions</th></tr>
           </thead>
           <tbody id="medTableBody"></tbody>
         </table>
@@ -988,11 +1020,14 @@
         </div>
         <div><label for="labDate">Report Date</label><input id="labDate" type="date" /></div>
       </div>
-      <div class="no-print"><button id="addLabBtn" class="secondary">+ Add Lab Result</button></div>
+      <div class="actions no-print" style="margin-top:0;">
+        <button id="addLabBtn" class="secondary">+ Add Lab Result</button>
+        <button id="cancelLabEditBtn" type="button" class="secondary" style="display:none;">Cancel Edit</button>
+      </div>
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th>Test</th><th>Value</th><th>Unit</th><th>Flag</th><th>Date</th><th class="no-print"></th></tr>
+            <tr><th>Test</th><th>Value</th><th>Unit</th><th>Flag</th><th>Date</th><th class="no-print">Actions</th></tr>
           </thead>
           <tbody id="labTableBody"></tbody>
         </table>
@@ -1289,7 +1324,12 @@
     let labs = [];
     let events = [];
     let shareLinks = [];
+let editingMedId = null;
+    let editingLabId = null;
 
+    function isMedActive(m) {
+      return (m?.status || "Active") !== "Stopped";
+    }
     const authScreen = document.getElementById("authScreen");
     const entryScreen = document.getElementById("entryScreen");
     const appScreen = document.getElementById("appScreen");
@@ -2097,7 +2137,9 @@ checkAllergyMatches(withTag, profiles, addAlert);
     }
 
     function renderSafetyAlerts() {
-      const alerts = evaluateSafetyAlerts(meds, labs, false);
+      const activeMeds = meds.filter(isMedActive);
+      const stoppedCount = meds.length - activeMeds.length;
+      const alerts = evaluateSafetyAlerts(activeMeds, labs, false);
       const listEl = document.getElementById("liveAlertsList");
       const pillEl = document.getElementById("liveAlertsSummaryPill");
       const iconEl = document.getElementById("liveAlertsIcon");
@@ -2134,16 +2176,18 @@ checkAllergyMatches(withTag, profiles, addAlert);
         iconEl.classList.add("ok");
         iconEl.textContent = "✓";
         pillEl.className = "pill pill-normal";
-        pillEl.textContent = meds.length ? "No rule-based overlaps found" : "Waiting for items";
+        pillEl.textContent = activeMeds.length ? "No rule-based overlaps found" : "No active items";
       }
 
-      if (!meds.length) {
-        listEl.innerHTML = `<div class="alert-item ok"><div class="alert-body">Add your medications, vitamins, or supplements below to automatically check for duplicate ingredients and key interactions.</div></div>`;
+      if (!activeMeds.length) {
+        const extra = stoppedCount ? ` (${stoppedCount} stopped item(s) kept in history and excluded from active alerts.)` : "";
+        listEl.innerHTML = `<div class="alert-item ok"><div class="alert-body">No active medications, vitamins, or supplements to check right now.${extra}</div></div>`;
         return;
       }
 
       if (!alerts.length) {
-        listEl.innerHTML = `<div class="alert-item ok"><div class="alert-head"><span>All Clear (Common Rule Checks)</span></div><div class="alert-body">No common duplicate ingredients or major preset supplement–drug alerts were flagged across your ${meds.length} saved item(s). Run the full GP Safety Check below for deeper clinical context.</div></div>`;
+        const extra = stoppedCount ? ` (${stoppedCount} stopped item(s) excluded.)` : "";
+        listEl.innerHTML = `<div class="alert-item ok"><div class="alert-head"><span>All Clear (Common Rule Checks)</span></div><div class="alert-body">No common duplicate ingredients or major preset supplement–drug alerts were flagged across your ${activeMeds.length} active item(s).${extra} Run the full GP Safety Check below for deeper clinical context.</div></div>`;
         return;
       }
 
@@ -2185,7 +2229,13 @@ checkAllergyMatches(withTag, profiles, addAlert);
         dose: doseInputEl ? doseInputEl.value.trim() : "",
         isPending: true,
       };
-      const matches = evaluateSafetyAlerts([...meds, pendingItem], labs, true);
+      const isEditingMed = inputEl.id === "medName" && editingMedId !== null;
+      if (inputEl.id === "medName" && document.getElementById("medStatus")?.value === "Stopped") {
+        containerEl.innerHTML = "";
+        return;
+      }
+      const activePool = meds.filter((m) => isMedActive(m) && !(isEditingMed && String(m.id) === String(editingMedId)));
+      const matches = evaluateSafetyAlerts([...activePool, pendingItem], labs, true);
       if (!matches.length) {
         containerEl.innerHTML = "";
         return;
@@ -2237,7 +2287,9 @@ checkAllergyMatches(withTag, profiles, addAlert);
     }
 
     function updateStats() {
-      document.getElementById("statMeds").textContent = meds.length;
+      const activeCount = meds.filter(isMedActive).length;
+      const stoppedCount = meds.length - activeCount;
+      document.getElementById("statMeds").textContent = stoppedCount ? `${activeCount} (+${stoppedCount})` : activeCount;
       document.getElementById("statLabs").textContent = labs.length;
       document.getElementById("statEvents").textContent = events.length;
       const activeShares = shareLinks.filter(
@@ -2369,14 +2421,39 @@ checkAllergyMatches(withTag, profiles, addAlert);
 
     function renderMeds() {
       const tbody = document.getElementById("medTableBody");
-      tbody.innerHTML = meds.length
-        ? meds
-            .map(
-              (m) =>
-                `<tr><td><strong>${escHtml(m.name)}</strong></td><td>${escHtml(m.dose || "-")}</td><td>${escHtml(m.freq || "-")}</td><td><span class="${typeBadgeClass(m.type)}">${escHtml(m.type || "Prescription")}</span></td><td>${escHtml(m.start_date || "-")}</td><td class="no-print"><button class="danger" onclick="deleteRow('medications','${escHtml(m.id)}')">Remove</button></td></tr>`
-            )
-            .join("")
-        : '<tr><td colspan="6" style="color:#64748b;">No medications or supplements saved yet.</td></tr>';
+      if (!meds.length) {
+        tbody.innerHTML = '<tr><td colspan="7" style="color:#64748b;">No medications or supplements saved yet.</td></tr>';
+        return;
+      }
+      const sorted = [...meds].sort((a, b) => Number(isMedActive(b)) - Number(isMedActive(a)));
+      tbody.innerHTML = sorted
+        .map((m) => {
+          const active = isMedActive(m);
+          const rowCls = active ? "" : "row-stopped";
+          const statusHtml = active
+            ? '<span class="pill pill-active">Active</span>'
+            : `<span class="pill pill-stopped">Stopped</span>${m.stopped_date ? `<div style="font-size:0.72rem;color:#64748b;margin-top:2px;">${escHtml(m.stopped_date)}</div>` : ""}`;
+          const toggleLabel = active ? "Stop" : "Restart";
+          const toggleCls = active ? "mini-btn mini-stop" : "mini-btn";
+          return `
+            <tr class="${rowCls}">
+              <td><strong>${escHtml(m.name)}</strong></td>
+              <td>${escHtml(m.dose || "-")}</td>
+              <td>${escHtml(m.freq || "-")}</td>
+              <td><span class="${typeBadgeClass(m.type)}">${escHtml(m.type || "Prescription")}</span></td>
+              <td>${escHtml(m.start_date || "-")}</td>
+              <td>${statusHtml}</td>
+              <td class="no-print">
+                <div class="row-actions">
+                  <button type="button" class="mini-btn" onclick="editMed('${escHtml(m.id)}')">Edit</button>
+                  <button type="button" class="${toggleCls}" onclick="toggleMedStatus('${escHtml(m.id)}')">${toggleLabel}</button>
+                  <button type="button" class="danger" onclick="deleteRow('medications','${escHtml(m.id)}')">Remove</button>
+                </div>
+              </td>
+            </tr>
+          `;
+        })
+        .join("");
     }
 
     function renderLabs() {
@@ -2393,7 +2470,7 @@ checkAllergyMatches(withTag, profiles, addAlert);
                   ? "pill pill-normal"
                   : "pill";
               const flagCell = l.flag ? `<span class="${pillCls}">${escHtml(l.flag)}</span>` : "-";
-              return `<tr><td><strong>${escHtml(l.test)}</strong></td><td>${escHtml(l.value)}</td><td>${escHtml(l.unit || "-")}</td><td>${flagCell}</td><td>${escHtml(l.report_date || "-")}</td><td class="no-print"><button class="danger" onclick="deleteRow('lab_results','${escHtml(l.id)}')">Remove</button></td></tr>`;
+              return `<tr><td><strong>${escHtml(l.test)}</strong></td><td>${escHtml(l.value)}</td><td>${escHtml(l.unit || "-")}</td><td>${flagCell}</td><td>${escHtml(l.report_date || "-")}</td><td class="no-print"><div class="row-actions"><button type="button" class="mini-btn" onclick="editLab('${escHtml(l.id)}')">Edit</button><button type="button" class="danger" onclick="deleteRow('lab_results','${escHtml(l.id)}')">Remove</button></div></td></tr>`;
             })
             .join("")
         : '<tr><td colspan="6" style="color:#64748b;">No lab results saved yet.</td></tr>';
@@ -2416,7 +2493,93 @@ checkAllergyMatches(withTag, profiles, addAlert);
         : '<tr><td colspan="6" style="color:#64748b;">No symptoms or new diseases logged yet.</td></tr>';
     }
 
+    function syncStoppedDateField() {
+      const isStopped = document.getElementById("medStatus").value === "Stopped";
+      document.getElementById("medStoppedWrap").style.display = isStopped ? "block" : "none";
+      if (!isStopped) document.getElementById("medStopped").value = "";
+      updatePreviewAlertsFor(
+        document.getElementById("medName"),
+        document.getElementById("medPreviewAlerts"),
+        document.getElementById("medDose")
+      );
+    }
+
+    function resetMedForm() {
+      editingMedId = null;
+      medNameInput.value = "";
+      medSaltHint.textContent = "";
+      medPreviewAlerts.innerHTML = "";
+      medDoseInput.value = "";
+      document.getElementById("medFreq").value = "";
+      document.getElementById("medType").value = "Prescription";
+      document.getElementById("medStart").value = "";
+      document.getElementById("medStatus").value = "Active";
+      document.getElementById("medStopped").value = "";
+      syncStoppedDateField();
+      document.getElementById("addMedBtn").textContent = "+ Add Item";
+      document.getElementById("cancelMedEditBtn").style.display = "none";
+    }
+
+    function resetLabForm() {
+      editingLabId = null;
+      document.getElementById("labTest").value = "";
+      document.getElementById("labValue").value = "";
+      document.getElementById("labUnit").value = "";
+      document.getElementById("labFlag").value = "";
+      document.getElementById("labDate").value = "";
+      document.getElementById("addLabBtn").textContent = "+ Add Lab Result";
+      document.getElementById("cancelLabEditBtn").style.display = "none";
+    }
+
+    window.editMed = (id) => {
+      const m = meds.find((x) => String(x.id) === String(id));
+      if (!m) return;
+      editingMedId = m.id;
+      medNameInput.value = m.name || "";
+      medDoseInput.value = m.dose || "";
+      document.getElementById("medFreq").value = m.freq || "";
+      document.getElementById("medType").value = m.type || "Prescription";
+      document.getElementById("medStart").value = m.start_date || "";
+      document.getElementById("medStatus").value = isMedActive(m) ? "Active" : "Stopped";
+      document.getElementById("medStopped").value = m.stopped_date || "";
+      syncStoppedDateField();
+      document.getElementById("addMedBtn").textContent = "Save Changes";
+      document.getElementById("cancelMedEditBtn").style.display = "inline-block";
+      medNameInput.scrollIntoView({ behavior: "smooth", block: "center" });
+      medNameInput.focus();
+    };
+
+    window.toggleMedStatus = async (id) => {
+      const m = meds.find((x) => String(x.id) === String(id));
+      if (!m) return;
+      const goingStopped = isMedActive(m);
+      const updates = goingStopped
+        ? { status: "Stopped", stopped_date: new Date().toISOString().slice(0, 10) }
+        : { status: "Active", stopped_date: null };
+      const { error } = await sb.from("medications").update(updates).eq("id", id);
+      if (error) return alert(`Could not update status: ${error.message}`);
+      if (editingMedId !== null && String(editingMedId) === String(id)) resetMedForm();
+      await loadUserData();
+    };
+
+    window.editLab = (id) => {
+      const l = labs.find((x) => String(x.id) === String(id));
+      if (!l) return;
+      editingLabId = l.id;
+      document.getElementById("labTest").value = l.test || "";
+      document.getElementById("labValue").value = l.value || "";
+      document.getElementById("labUnit").value = l.unit || "";
+      document.getElementById("labFlag").value = l.flag || "";
+      document.getElementById("labDate").value = l.report_date || "";
+      document.getElementById("addLabBtn").textContent = "Save Lab Changes";
+      document.getElementById("cancelLabEditBtn").style.display = "inline-block";
+      document.getElementById("labTest").scrollIntoView({ behavior: "smooth", block: "center" });
+      document.getElementById("labTest").focus();
+    };
+
     window.deleteRow = async (table, id) => {
+      if (table === "medications" && editingMedId !== null && String(editingMedId) === String(id)) resetMedForm();
+      if (table === "lab_results" && editingLabId !== null && String(editingLabId) === String(id)) resetLabForm();
       await sb.from(table).delete().eq("id", id);
       await loadUserData();
     };
@@ -2558,25 +2721,33 @@ checkAllergyMatches(withTag, profiles, addAlert);
       null
     );
 
-    // Add rows to Supabase
+    document.getElementById("medStatus").addEventListener("change", syncStoppedDateField);
+    document.getElementById("cancelMedEditBtn").addEventListener("click", resetMedForm);
+    document.getElementById("cancelLabEditBtn").addEventListener("click", resetLabForm);
+
+    // Add or Edit rows in Supabase
     document.getElementById("addMedBtn").addEventListener("click", async () => {
       const name = medNameInput.value.trim();
       if (!name) return alert("Please enter a medicine, vitamin, or supplement name.");
-      const { error } = await sb.from("medications").insert({
-        user_id: currentUser.id,
+      const status = document.getElementById("medStatus").value;
+      const stoppedDate =
+        status === "Stopped"
+          ? normalizeDate(document.getElementById("medStopped").value) || new Date().toISOString().slice(0, 10)
+          : null;
+      const payload = {
         name,
         dose: medDoseInput.value.trim(),
         freq: document.getElementById("medFreq").value.trim(),
         type: document.getElementById("medType").value,
         start_date: normalizeDate(document.getElementById("medStart").value),
-      });
+        status,
+        stopped_date: stoppedDate,
+      };
+      const { error } = editingMedId !== null
+        ? await sb.from("medications").update(payload).eq("id", editingMedId)
+        : await sb.from("medications").insert({ user_id: currentUser.id, ...payload });
       if (error) return alert(`Could not save item: ${error.message}`);
-      medNameInput.value = "";
-      medSaltHint.textContent = "";
-      medPreviewAlerts.innerHTML = "";
-      medDoseInput.value = "";
-      document.getElementById("medFreq").value = "";
-      document.getElementById("medStart").value = "";
+      resetMedForm();
       await loadUserData();
     });
 
@@ -2584,19 +2755,18 @@ checkAllergyMatches(withTag, profiles, addAlert);
       const test = document.getElementById("labTest").value.trim();
       const value = document.getElementById("labValue").value.trim();
       if (!test || !value) return alert("Please enter test name and value.");
-      const { error } = await sb.from("lab_results").insert({
-        user_id: currentUser.id,
+      const payload = {
         test,
         value,
         unit: document.getElementById("labUnit").value.trim(),
         flag: document.getElementById("labFlag").value,
         report_date: normalizeDate(document.getElementById("labDate").value),
-      });
+      };
+      const { error } = editingLabId !== null
+        ? await sb.from("lab_results").update(payload).eq("id", editingLabId)
+        : await sb.from("lab_results").insert({ user_id: currentUser.id, ...payload });
       if (error) return alert(`Could not save lab result: ${error.message}`);
-      document.getElementById("labTest").value = "";
-      document.getElementById("labValue").value = "";
-      document.getElementById("labUnit").value = "";
-      document.getElementById("labDate").value = "";
+      resetLabForm();
       await loadUserData();
     });
 
@@ -2812,8 +2982,9 @@ document.getElementById("allergies").addEventListener("input", () => {
       const historyNotes = document.getElementById("historyNotes").value.trim();
       if (!meds.length && !events.length && !newItem) return alert("Please add at least one medication, supplement, symptom/disease event, or new item.");
 
+      const activeMeds = meds.filter(isMedActive);
       const instantList = evaluateSafetyAlerts(
-        newItem ? [...meds, { name: newItem, isPending: true }] : meds,
+        newItem ? [...activeMeds, { name: newItem, isPending: true }] : activeMeds,
         labs,
         false
       );
