@@ -3321,7 +3321,7 @@ document.getElementById("medMealTiming").value = "";
 
       status.textContent = "Reading prescription...";
       try {
-        const res = await fetch("/api/extract-prescription", {
+        const res = await authFetch("/api/extract-prescription", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -3403,7 +3403,7 @@ document.getElementById("medMealTiming").value = "";
 
       status.textContent = "Reading lab report...";
       try {
-        const res = await fetch("/api/extract-lab", {
+        const res = await authFetch("/api/extract-lab", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -3514,7 +3514,7 @@ document.getElementById("allergies").addEventListener("input", () => {
 
       resultBox.textContent = `${instantHeader}Running chronic-care & GP safety check...`;
       try {
-        const res = await fetch("/api/analyze", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ patient, meds, events, labs, newItem, historyNotes }) });
+        const res = await authFetch("/api/analyze", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ patient, meds, events, labs, newItem, historyNotes }) });
         const data = await res.json();
         const combinedReport = `${instantHeader}${data.result || data.error || "Unable to generate report."}`;
         resultBox.textContent = combinedReport;
@@ -3769,7 +3769,7 @@ document.getElementById("allergies").addEventListener("input", () => {
       statusEl.textContent = "";
 
       try {
-        const res = await fetch("/api/translate-summary", {
+        const res = await authFetch("/api/translate-summary", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ reportText: lastEnglishReport, language: lang }),
@@ -4124,7 +4124,7 @@ document.getElementById("allergies").addEventListener("input", () => {
           return;
         }
 
-        const res = await fetch("/api/scan-medicine-box", {
+        const res = await authFetch("/api/scan-medicine-box", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ images }),
@@ -4694,7 +4694,7 @@ document.getElementById("allergies").addEventListener("input", () => {
       outEl.innerHTML = "";
 
       try {
-        const res = await fetch("/api/care-plan", {
+        const res = await authFetch("/api/care-plan", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ patient, meds, labs, events, historyNotes, language: lang }),
@@ -4712,6 +4712,21 @@ document.getElementById("allergies").addEventListener("input", () => {
         statusEl.textContent = "Network error while generating care guide. Please try again.";
       }
     });
+    // ---- Helper: Authenticated API Fetch ----
+    async function authFetch(url, options = {}) {
+      const { data: { session } } = await supabaseClient.auth.getSession();
+      const token = session?.access_token;
+
+      const headers = {
+        "Content-Type": "application/json",
+        ...(options.headers || {}),
+      };
+      if (token) {
+        headers["Authorization"] = `Bearer ${token}`;
+      }
+
+      return fetch(url, { ...options, headers });
+    }
     document.getElementById("printBtn").addEventListener("click", () => window.print());
 
     // Initialize Supabase from backend config
@@ -4720,7 +4735,7 @@ document.getElementById("allergies").addEventListener("input", () => {
         document.getElementById("authStatus").textContent = "Supabase library failed to load. Check internet connection or script URL.";
         return;
       }
-      const cfg = await (await fetch("/api/config")).json();
+      const cfg = await (await authFetch("/api/config")).json();
       doctorShareEnabled = Boolean(cfg.doctorShareEnabled);
       sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
 

@@ -50,7 +50,68 @@ async function generateWithFallback(contents, config = undefined) {
 }
 
 app.use(express.json({ limit: "15mb" }));
+// ---- Security: Supabase JWT Auth & Rate Limiting ----
+const rateLimitMap = new Map();
+const RATE_LIMIT_WINDOW_MS = 60 * 1000; // 1 minute
+const MAX_REQUESTS_PER_WINDOW = 15;     // Max 15 AI calls per user/IP per minute
 
+function apiRateLimiter(req, res, next) {
+  const key = req.user?.id || req.ip || "anonymous";
+  const now = Date.now();
+  const record = rateLimitMap.get(key) || { count: 0, startTime: now };
+
+  if (now - record.startTime > RATE_LIMIT_WINDOW_MS) {
+    record.count = 1;
+    record.startTime = now;
+  } else {
+    record.count += 1;
+  }
+
+  rateLimitMap.set(key, record);
+
+  if (record.count > MAX_REQUESTS_PER_WINDOW) {
+    return res.status(429).json({
+      error: "Too many requests. Please wait a minute and try again.",
+    });
+  }
+  next();
+}
+
+async function requireSupabaseAuth(req, res, next) {
+  try {
+    const authHeader = req.headers.authorization || "";
+    const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : null;
+
+    if (!token) {
+      return res.status(401).json({ error: "Authentication required. Please log in." });
+    }
+
+    // Verify token directly against your Supabase project
+    const supabaseUrl = process.env.SUPABASE_URL;
+    const supabaseAnonKey = process.env.SUPABASE_ANON_KEY;
+    if (!supabaseUrl || !supabaseAnonKey) {
+      return res.status(500).json({ error: "Server missing Supabase configuration." });
+    }
+
+    const userRes = await fetch(`${supabaseUrl}/auth/v1/user`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        apikey: supabaseAnonKey,
+      },
+    });
+
+    if (!userRes.ok) {
+      return res.status(401).json({ error: "Session expired or invalid. Please log in again." });
+    }
+
+    const userData = await userRes.json();
+    req.user = userData;
+    next();
+  } catch (err) {
+    console.error("Auth check error:", err);
+    return res.status(500).json({ error: "Authentication check failed." });
+  }
+}
 function safeParseJsonObject(text) {
   const cleaned = String(text || "")
     .trim()
@@ -236,7 +297,7 @@ app.get("/api/config", (req, res) => {
 });
 
 // 1. Extract Prescription (strict JSON + model fallback + clear errors)
-app.post("/api/extract-prescription", async (req, res) => {
+app.post("/api/extract-prescription",requireSupabaseAuth, apiRateLimiter, async (req, res) => {
   try {
     const { base64Data, mimeType } = req.body || {};
     if (!base64Data) {
@@ -301,7 +362,7 @@ Use YYYY-MM-DD for dates if visible, otherwise "". If a field is unreadable or m
 });
 
 // 2. Extract Lab Report (strict JSON + model fallback + clear errors)
-app.post("/api/extract-lab", async (req, res) => {
+app.post("/api/extract-lab",requireSupabaseAuth, apiRateLimiter, async (req, res) => {
   try {
     const { base64Data, mimeType } = req.body || {};
     if (!base64Data) {
@@ -354,7 +415,7 @@ For "flag", use "High", "Low", "Normal", or "" if not shown on the report.
 });
 
 // 3. Chronic-Care & GP Doctor Safety Analysis
-app.post("/api/analyze", async (req, res) => {
+app.post("/api/analyze",requireSupabaseAuth, apiRateLimiter, async (req, res) => {
   try {
     const { patient, meds, events, labs, newItem, historyNotes } = req.body || {};
 
@@ -392,7 +453,7 @@ Include a brief disclaimer that this is educational decision support only and ne
   }
 });
 // 4. Simple Malayalam / Arabic Family Summary for Elderly Parents
-app.post("/api/translate-summary", async (req, res) => {
+app.post("/api/translate-summary",requireSupabaseAuth, apiRateLimiter, async (req, res) => {
   try {
     const { reportText, language } = req.body || {};
     if (!reportText || !String(reportText).trim()) {
@@ -450,7 +511,7 @@ ${String(reportText).slice(0, 12000)}
   }
 });
 // 5. Scan Medicine Box / Vitamin Bottle Label (Front + optional Back ingredients photo)
-app.post("/api/scan-medicine-box", async (req, res) => {
+app.post("/api/scan-medicine-box",requireSupabaseAuth, apiRateLimiter, async (req, res) => {
   try {
     const { images, base64Data, mimeType } = req.body || {};
     const rawList = Array.isArray(images) && images.length
@@ -534,7 +595,7 @@ Rules:
   }
 });
 // 6. Personalized Chronic-Care Monitoring, Lifestyle & Nutrient Discussion Guide
-app.post("/api/care-plan", async (req, res) => {
+app.post("/api/care-plan",requireSupabaseAuth, apiRateLimiter, async (req, res) => {
   try {
     const { patient, meds, labs, events, historyNotes, language } = req.body || {};
     const activeMeds = Array.isArray(meds)
