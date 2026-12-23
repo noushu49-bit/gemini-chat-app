@@ -451,6 +451,9 @@
     }
 
     /* Autocomplete */
+    .autocomplete-wrap {
+      position: relative;
+    }
     .suggestions {
       position: absolute;
       top: 100%;
@@ -458,22 +461,50 @@
       right: 0;
       z-index: 30;
       background: #fff;
-      border: 1px solid var(--border);
+      border: 1px solid var(--border-strong);
       border-radius: var(--radius-sm);
       box-shadow: var(--shadow-md);
-      max-height: 220px;
+      max-height: 290px;
       overflow-y: auto;
       margin-top: 4px;
+      min-width: 260px;
     }
     .suggestion-item {
-      padding: 9px 12px;
+      padding: 10px 12px;
       cursor: pointer;
       border-bottom: 1px solid #f1f5f9;
-      font-size: 0.86rem;
+      font-size: 0.85rem;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
     }
     .suggestion-item:last-child { border-bottom: none; }
-    .suggestion-item:hover { background: var(--primary-soft); }
-    .suggestion-item small { color: var(--muted); }
+    .suggestion-item:hover,
+    .suggestion-item.active {
+      background: var(--primary-soft);
+    }
+    .suggestion-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .suggestion-meta {
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+    .suggestion-empty {
+      padding: 10px 12px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    .salt-hint {
+      margin-top: 5px;
+      font-size: 0.76rem;
+      color: var(--primary-dark);
+      min-height: 16px;
+      font-weight: 500;
+    }
 
     /* Tables & Pills */
     .table-wrap {
@@ -509,11 +540,16 @@
       display: inline-block;
       padding: 2px 9px;
       border-radius: 999px;
-      font-size: 0.75rem;
+      font-size: 0.72rem;
       font-weight: 700;
       background: #f1f5f9;
       color: #334155;
+      white-space: nowrap;
     }
+    .pill-rx { background: #e0f2fe; color: #0369a1; }
+    .pill-otc { background: #fef3c7; color: #92400e; }
+    .pill-vit { background: #f0fdf4; color: #15803d; }
+    .pill-supp { background: #f3e8ff; color: #6b21a8; }
     .pill-high { background: var(--danger-soft); color: var(--danger); }
     .pill-low { background: var(--info-soft); color: var(--info); }
     .pill-normal, .pill-active { background: var(--success-soft); color: var(--success); }
@@ -607,11 +643,11 @@
         <div>
           <span class="hero-tag">Clinical Decision Support</span>
           <h2>One clear medication record before every GP visit.</h2>
-          <p>Keep chronic prescriptions, lab flags, and new symptom timelines organized so doctors can spot side effects before adding another pill.</p>
+          <p>Keep chronic prescriptions, lab flags, Dubai pharmacy vitamins/supplements, and symptom timelines organized so doctors can spot interactions before adding another pill.</p>
         </div>
         <ul class="hero-points">
           <li><span class="hero-check">✓</span><span>Auto-fill prescriptions &amp; lab reports from photo or PDF</span></li>
-          <li><span class="hero-check">✓</span><span>Check new medicines against chronic drugs &amp; lab trends</span></li>
+          <li><span class="hero-check">✓</span><span>Check new medicines against chronic drugs, vitamins &amp; lab trends</span></li>
           <li><span class="hero-check">✓</span><span>Share a 7-day read-only summary link with any GP</span></li>
         </ul>
       </div>
@@ -640,7 +676,7 @@
   <div id="entryScreen" class="container" style="display:none;">
     <div class="notice">
       <strong>Safety Note:</strong>
-      <span>Always verify extracted prescription and lab details, and consult a qualified doctor or pharmacist before changing any medicine.</span>
+      <span>Always verify extracted prescription, lab, and supplement details, and consult a qualified doctor or pharmacist before starting or changing any medicine.</span>
     </div>
     <div class="card">
       <div class="card-header">
@@ -667,7 +703,7 @@
         <div class="mode-card">
           <div>
             <h3>Open My Health Record</h3>
-            <p class="card-desc">Review your saved medications, lab reports, symptom timeline, and doctor share links—or enter items manually.</p>
+            <p class="card-desc">Review your saved medications, UAE pharmacy vitamins/supplements, lab reports, and doctor share links—or enter items manually.</p>
           </div>
           <div class="actions">
             <button id="manualBtn" class="secondary" style="width:100%;">Open Health Record →</button>
@@ -682,7 +718,7 @@
     <!-- Summary Stats -->
     <div class="stats-grid no-print">
       <div class="stat-card">
-        <div class="stat-label">Medications</div>
+        <div class="stat-label">Meds &amp; Supplements</div>
         <div class="stat-value" id="statMeds">0</div>
       </div>
       <div class="stat-card">
@@ -707,10 +743,10 @@
         </div>
       </div>
       <div class="grid">
-        <div><label for="patientName">Patient Name</label><input id="patientName" placeholder="e.g., Arjun Nair" /></div>
-        <div><label for="ageOrDob">Age / DOB</label><input id="ageOrDob" placeholder="e.g., 58 yrs" /></div>
-        <div><label for="doctorName">Primary Specialist</label><input id="doctorName" placeholder="e.g., Dr. Menon (Cardiology)" /></div>
-        <div><label for="allergies">Known Allergies</label><input id="allergies" placeholder="e.g., Penicillin, Sulfa" /></div>
+        <div><label for="patientName">Patient Name</label><input id="patientName" placeholder="e.g., Ahmed Al Mansoori" /></div>
+        <div><label for="ageOrDob">Age / DOB</label><input id="ageOrDob" placeholder="e.g., 54 yrs" /></div>
+        <div><label for="doctorName">Primary Specialist</label><input id="doctorName" placeholder="e.g., Dr. Tariq Al Hashimi" /></div>
+        <div><label for="allergies">Known Allergies</label><input id="allergies" placeholder="e.g., NKDA or Penicillin" /></div>
       </div>
       <div id="profileStatus" class="status no-print"></div>
     </section>
@@ -723,7 +759,7 @@
         </div>
         <button id="createShareBtn" type="button">+ Generate 7-Day Doctor Link</button>
       </div>
-      <p class="card-desc">Create a private 7-day read-only link so a general practitioner can review your medications, lab flags, and symptom timeline without logging in. Revoke anytime.</p>
+      <p class="card-desc">Create a private 7-day read-only link so a general practitioner can review your medications, vitamins/supplements, lab flags, and symptom timeline without logging in. Revoke anytime.</p>
       <div id="shareStatus" class="status"></div>
       <div class="table-wrap">
         <table>
@@ -743,13 +779,14 @@
         </div>
       </div>
       <div class="grid no-print">
-        <div style="position:relative;">
-          <label for="medName">Medicine / Supplement Name</label>
-          <input id="medName" autocomplete="off" placeholder="Type starting letter (A, M, D, T)..." />
+        <div class="autocomplete-wrap" style="grid-column: span 2 / auto;">
+          <label for="medName">Medicine, Vitamin or Supplement (Dubai/UAE brands or active ingredient)</label>
+          <input id="medName" autocomplete="off" placeholder="e.g., Glucophage, Centrum, Wellman, Sunshine Omega-3, QuestD, Panadol..." />
           <div id="brandSuggestions" class="suggestions" style="display:none;"></div>
+          <div id="medSaltHint" class="salt-hint"></div>
         </div>
-        <div><label for="medDose">Dose</label><input id="medDose" placeholder="e.g., 500 mg" /></div>
-        <div><label for="medFreq">Frequency</label><input id="medFreq" placeholder="e.g., Twice daily" /></div>
+        <div><label for="medDose">Dose</label><input id="medDose" placeholder="e.g., 500 mg / 1 tab" /></div>
+        <div><label for="medFreq">Frequency</label><input id="medFreq" placeholder="e.g., Once daily" /></div>
         <div>
           <label for="medType">Type</label>
           <select id="medType">
@@ -761,7 +798,7 @@
         </div>
         <div><label for="medStart">Start Date</label><input id="medStart" type="date" /></div>
       </div>
-      <div class="no-print"><button id="addMedBtn">+ Add Medicine</button></div>
+      <div class="no-print"><button id="addMedBtn">+ Add Item</button></div>
       <div class="table-wrap">
         <table>
           <thead>
@@ -791,9 +828,9 @@
       <div id="labStatus" class="status no-print"></div>
 
       <div class="grid no-print">
-        <div><label for="labTest">Test Name</label><input id="labTest" placeholder="e.g., Creatinine, HbA1c" /></div>
+        <div><label for="labTest">Test Name</label><input id="labTest" placeholder="e.g., Creatinine, HbA1c, Vitamin D" /></div>
         <div><label for="labValue">Value</label><input id="labValue" placeholder="e.g., 1.3" /></div>
-        <div><label for="labUnit">Unit</label><input id="labUnit" placeholder="e.g., mg/dL, %" /></div>
+        <div><label for="labUnit">Unit</label><input id="labUnit" placeholder="e.g., mg/dL, %, ng/mL" /></div>
         <div>
           <label for="labFlag">Flag</label>
           <select id="labFlag">
@@ -866,14 +903,16 @@
         </div>
       </div>
       <div class="grid">
-        <div>
-          <label for="newItem">New Medicine Suggested by GP (Optional)</label>
-          <input id="newItem" placeholder="e.g., Ibuprofen 400 mg, Azithromycin" />
+        <div class="autocomplete-wrap">
+          <label for="newItem">New Medicine or Supplement Suggested / Bought (Optional)</label>
+          <input id="newItem" autocomplete="off" placeholder="e.g., Brufen, Cataflam, Augmentin, Centrum, Omega-3..." />
+          <div id="newItemSuggestions" class="suggestions" style="display:none;"></div>
+          <div id="newItemSaltHint" class="salt-hint"></div>
         </div>
       </div>
       <div>
         <label for="historyNotes">Past Reactions / Doctor Notes (Optional)</label>
-        <textarea id="historyNotes" placeholder="e.g., Chronic diabetes & hypertension; allergic to penicillin"></textarea>
+        <textarea id="historyNotes" placeholder="e.g., E11.9 Type 2 diabetes; I10 Hypertension; E78.5 Hyperlipidemia"></textarea>
       </div>
       <div class="actions no-print">
         <button id="analyzeBtn">Run Safety Check</button>
@@ -888,22 +927,212 @@
           <h2>Safety Analysis Report for Patient &amp; GP</h2>
         </div>
       </div>
-      <div id="result">Add your medications, lab results, or new symptoms above and click "Run Safety Check".</div>
+      <div id="result">Add your medications, vitamins/supplements, lab results, or new symptoms above and click "Run Safety Check".</div>
     </section>
   </main>
 
   <script>
+    // UAE / Dubai Pharmacy Approved Medications, OTCs, Vitamins & Dietary Supplements
+    // Note: Always verify Rx/OTC classification and exact strength on the product label or with a UAE-licensed pharmacist.
     const MEDICINE_BRANDS = [
-      { brand: "Augmentin 625 Duo", salt: "Amoxicillin + Clavulanate", type: "Prescription" },
-      { brand: "Azithral 500", salt: "Azithromycin", type: "Prescription" },
-      { brand: "Atorva 10", salt: "Atorvastatin", type: "Prescription" },
-      { brand: "Dolo 650", salt: "Paracetamol", type: "OTC" },
-      { brand: "Ecosprin 75", salt: "Aspirin", type: "Prescription" },
-      { brand: "Glycomet-GP 2", salt: "Glimepiride + Metformin", type: "Prescription" },
-      { brand: "Metformin SR 500", salt: "Metformin", type: "Prescription" },
-      { brand: "Pan-D", salt: "Pantoprazole + Domperidone", type: "Prescription" },
-      { brand: "Shelcal 500", salt: "Calcium + Vitamin D3", type: "Vitamin" },
-      { brand: "Telma 40", salt: "Telmisartan", type: "Prescription" },
+      // Diabetes & Metabolic
+      { brand: "Glucophage 500 mg", salt: "Metformin Hydrochloride", type: "Prescription", category: "Diabetes" },
+      { brand: "Glucophage 850 mg / Retard", salt: "Metformin Hydrochloride", type: "Prescription", category: "Diabetes" },
+      { brand: "Glucophage 1000 mg", salt: "Metformin Hydrochloride", type: "Prescription", category: "Diabetes" },
+      { brand: "Glucophage XR 500 mg", salt: "Metformin (Extended Release)", type: "Prescription", category: "Diabetes" },
+      { brand: "Glucophage XR 750 mg", salt: "Metformin (Extended Release)", type: "Prescription", category: "Diabetes" },
+      { brand: "Glucophage XR 1000 mg", salt: "Metformin (Extended Release)", type: "Prescription", category: "Diabetes" },
+      { brand: "Bigsens-XR", salt: "Metformin (Extended Release)", type: "Prescription", category: "Diabetes" },
+      { brand: "Januvia", salt: "Sitagliptin (25 / 50 / 100 mg)", type: "Prescription", category: "Diabetes" },
+      { brand: "Sitavitae", salt: "Sitagliptin", type: "Prescription", category: "Diabetes" },
+      { brand: "Janumet 50/500 mg", salt: "Sitagliptin 50 mg + Metformin 500 mg", type: "Prescription", category: "Diabetes" },
+      { brand: "Janumet 50/1000 mg", salt: "Sitagliptin 50 mg + Metformin 1000 mg", type: "Prescription", category: "Diabetes" },
+      { brand: "Janumet XR 50/500 mg", salt: "Sitagliptin + Metformin (Extended Release)", type: "Prescription", category: "Diabetes" },
+      { brand: "Janumet XR 50/1000 mg", salt: "Sitagliptin + Metformin (Extended Release)", type: "Prescription", category: "Diabetes" },
+      { brand: "Janumet XR 100/1000 mg", salt: "Sitagliptin 100 mg + Metformin 1000 mg (XR)", type: "Prescription", category: "Diabetes" },
+      { brand: "Forxiga 5 mg / 10 mg", salt: "Dapagliflozin", type: "Prescription", category: "Diabetes / Kidney / Heart" },
+      { brand: "Jardiance 10 mg", salt: "Empagliflozin", type: "Prescription", category: "Diabetes / Kidney / Heart" },
+      { brand: "Diamicron MR 60 mg", salt: "Gliclazide (Modified Release)", type: "Prescription", category: "Diabetes" },
+      { brand: "Lantus", salt: "Insulin Glargine", type: "Prescription", category: "Diabetes / Insulin" },
+      { brand: "Toujeo", salt: "Insulin Glargine", type: "Prescription", category: "Diabetes / Insulin" },
+      { brand: "Tresiba", salt: "Insulin Degludec", type: "Prescription", category: "Diabetes / Insulin" },
+      { brand: "NovoRapid", salt: "Insulin Aspart", type: "Prescription", category: "Diabetes / Insulin" },
+      { brand: "Humalog", salt: "Insulin Lispro", type: "Prescription", category: "Diabetes / Insulin" },
+      { brand: "Ozempic", salt: "Semaglutide", type: "Prescription", category: "Diabetes / GLP-1" },
+      { brand: "Wegovy", salt: "Semaglutide", type: "Prescription", category: "Weight / GLP-1" },
+      { brand: "Trulicity", salt: "Dulaglutide", type: "Prescription", category: "Diabetes / GLP-1" },
+      { brand: "Victoza", salt: "Liraglutide", type: "Prescription", category: "Diabetes / GLP-1" },
+      { brand: "Saxenda", salt: "Liraglutide", type: "Prescription", category: "Weight / GLP-1" },
+      { brand: "Mounjaro", salt: "Tirzepatide", type: "Prescription", category: "Diabetes / GIP-GLP-1" },
+      { brand: "Zepbound", salt: "Tirzepatide", type: "Prescription", category: "Weight / GIP-GLP-1" },
+
+      // Blood Pressure, Cardiac, Cholesterol & Blood Thinners
+      { brand: "Concor 5 mg / 10 mg", salt: "Bisoprolol Fumarate", type: "Prescription", category: "BP / Cardiac" },
+      { brand: "Concor 5 Plus", salt: "Bisoprolol 5 mg + Hydrochlorothiazide 12.5 mg", type: "Prescription", category: "BP / Cardiac" },
+      { brand: "Betabloq", salt: "Bisoprolol", type: "Prescription", category: "BP / Cardiac" },
+      { brand: "Micardis", salt: "Telmisartan", type: "Prescription", category: "BP / Cardiac" },
+      { brand: "Micardis Plus 40/12.5 mg", salt: "Telmisartan + Hydrochlorothiazide", type: "Prescription", category: "BP / Cardiac" },
+      { brand: "Cozaar 100 mg", salt: "Losartan Potassium", type: "Prescription", category: "BP / Cardiac" },
+      { brand: "Exforge 10/160 mg", salt: "Amlodipine 10 mg + Valsartan 160 mg", type: "Prescription", category: "BP / Cardiac" },
+      { brand: "Exforge HCT 5/160/12.5 mg", salt: "Amlodipine + Valsartan + Hydrochlorothiazide", type: "Prescription", category: "BP / Cardiac" },
+      { brand: "Lipitor", salt: "Atorvastatin", type: "Prescription", category: "Cholesterol" },
+      { brand: "Crestor", salt: "Rosuvastatin", type: "Prescription", category: "Cholesterol" },
+      { brand: "Aspirin Protect 100 mg", salt: "Acetylsalicylic Acid (Low-Dose Aspirin) 100 mg", type: "Prescription", category: "Cardiac / Blood Thinner" },
+      { brand: "Xarelto (2.5 / 10 / 15 / 20 mg)", salt: "Rivaroxaban", type: "Prescription", category: "Blood Thinner" },
+      { brand: "Roxalto", salt: "Rivaroxaban", type: "Prescription", category: "Blood Thinner" },
+      { brand: "Aldactone", salt: "Spironolactone", type: "Prescription", category: "Diuretic / BP" },
+
+      // Acidity, GI & Digestive
+      { brand: "Nexium 40 mg", salt: "Esomeprazole", type: "Prescription", category: "Acidity / GI" },
+      { brand: "Gaviscon Original", salt: "Sodium Alginate + Antacid", type: "OTC", category: "Acidity / GI" },
+      { brand: "Gaviscon Double Action", salt: "Sodium Alginate + Antacid", type: "OTC", category: "Acidity / GI" },
+      { brand: "Gaviscon Advance", salt: "Sodium Alginate + Potassium Bicarbonate", type: "OTC", category: "Acidity / GI" },
+      { brand: "Maalox Plus", salt: "Aluminium + Magnesium Hydroxide + Simethicone", type: "OTC", category: "Acidity / GI" },
+      { brand: "Buscopan 10 mg", salt: "Hyoscine Butylbromide (Antispasmodic)", type: "OTC", category: "Stomach Spasm / GI" },
+      { brand: "Duphalac", salt: "Lactulose", type: "OTC", category: "Constipation / GI" },
+      { brand: "Movicol", salt: "Macrogol Laxative Sachet (13.8 g)", type: "OTC", category: "Constipation / GI" },
+      { brand: "Enterogermina", salt: "Bacillus clausii Probiotic Spores (2 Billion/5 ml)", type: "OTC", category: "Probiotic / Gut" },
+
+      // Pain, Fever, NSAIDs & Cold/Flu
+      { brand: "Panadol Advance", salt: "Paracetamol 500 mg", type: "OTC", category: "Pain / Fever" },
+      { brand: "Panadol Extra (Optizorb)", salt: "Paracetamol 500 mg + Caffeine 65 mg", type: "OTC", category: "Pain / Fever" },
+      { brand: "Panadol Actifast", salt: "Paracetamol (Fast-Acting)", type: "OTC", category: "Pain / Fever" },
+      { brand: "Panadol Sinus", salt: "Paracetamol + Pseudoephedrine", type: "OTC", category: "Sinus / Cold" },
+      { brand: "Panadol Cold & Flu Day", salt: "Paracetamol + Phenylephrine + Caffeine", type: "OTC", category: "Cold & Flu" },
+      { brand: "Panadol Cold & Flu Night", salt: "Paracetamol + Chlorpheniramine + Phenylephrine", type: "OTC", category: "Cold & Flu" },
+      { brand: "Panadol Cold & Flu All In One", salt: "Paracetamol + Guaifenesin + Phenylephrine", type: "OTC", category: "Cold & Flu" },
+      { brand: "Adol 500 mg (Julphar)", salt: "Paracetamol 500 mg", type: "OTC", category: "Pain / Fever" },
+      { brand: "Adol Extra (Julphar)", salt: "Paracetamol + Caffeine", type: "OTC", category: "Pain / Fever" },
+      { brand: "Adol One 1 g (Julphar)", salt: "Paracetamol 1000 mg", type: "OTC", category: "Pain / Fever" },
+      { brand: "Adol Compound (POM)", salt: "Codeine Phosphate 8 mg + Caffeine 50 mg + Paracetamol", type: "Prescription", category: "Controlled / Opioid Pain" },
+      { brand: "Fevadol 500 mg", salt: "Paracetamol 500 mg", type: "OTC", category: "Pain / Fever" },
+      { brand: "Profinal 200 mg / 400 mg (Julphar)", salt: "Ibuprofen", type: "OTC", category: "Pain / NSAID" },
+      { brand: "Profinal XP 400 mg", salt: "Ibuprofen 400 mg + Caffeine", type: "OTC", category: "Pain / NSAID" },
+      { brand: "Brufen 400 mg", salt: "Ibuprofen", type: "OTC", category: "Pain / NSAID" },
+      { brand: "Advil 200 mg", salt: "Ibuprofen", type: "OTC", category: "Pain / NSAID" },
+      { brand: "Advil Cold & Sinus", salt: "Ibuprofen + Pseudoephedrine", type: "OTC", category: "Sinus / Cold" },
+      { brand: "Nurofen Children's 100 mg/5 ml", salt: "Ibuprofen (Pediatric Suspension)", type: "OTC", category: "Pediatric Pain / Fever" },
+      { brand: "Maxigesic", salt: "Paracetamol + Ibuprofen Combination", type: "OTC", category: "Pain / Fever" },
+      { brand: "Fludrex", salt: "Paracetamol 400 mg + Pseudoephedrine 30 mg + Caffeine 32 mg + Chlorpheniramine 3 mg", type: "OTC", category: "Cold & Flu" },
+      { brand: "Aspirin C Effervescent", salt: "Aspirin + Vitamin C", type: "OTC", category: "Cold / Pain" },
+      { brand: "Emifenac 50 mg (Globalpharma)", salt: "Diclofenac 50 mg", type: "Prescription", category: "Pain / NSAID" },
+      { brand: "Cataflam 50 mg", salt: "Diclofenac Potassium 50 mg", type: "Prescription", category: "Pain / NSAID" },
+      { brand: "Voltaren 25 mg / 50 mg", salt: "Diclofenac Sodium", type: "Prescription", category: "Pain / NSAID" },
+      { brand: "Voltaren SR 75 mg / Retard 100 mg", salt: "Diclofenac Sodium (Sustained Release)", type: "Prescription", category: "Pain / NSAID" },
+      { brand: "Voltaren Emulgel 1% / 12 Hours", salt: "Diclofenac Topical Gel", type: "OTC", category: "Topical Pain" },
+      { brand: "ACC Long Effervescent", salt: "Acetylcysteine 600 mg (Mucolytic)", type: "OTC", category: "Cold & Flu / Cough" },
+
+      // Antibiotics, Allergy & Respiratory
+      { brand: "Augmentin 625 mg / 1 g", salt: "Amoxicillin + Clavulanic Acid", type: "Prescription", category: "Antibiotic" },
+      { brand: "Julmentin 2X 1000 mg (Julphar)", salt: "Amoxicillin + Clavulanic Acid", type: "Prescription", category: "Antibiotic" },
+      { brand: "Zithromax (250 / 500 mg)", salt: "Azithromycin", type: "Prescription", category: "Antibiotic" },
+      { brand: "Adcazit", salt: "Azithromycin", type: "Prescription", category: "Antibiotic" },
+      { brand: "Zinnat (250 / 500 mg)", salt: "Cefuroxime", type: "Prescription", category: "Antibiotic" },
+      { brand: "Cefovex", salt: "Cefuroxime", type: "Prescription", category: "Antibiotic" },
+      { brand: "Flagyl 400 mg", salt: "Metronidazole", type: "Prescription", category: "Antibiotic" },
+      { brand: "Zyrtec", salt: "Cetirizine", type: "OTC", category: "Allergy" },
+      { brand: "Glotrizine 10 mg", salt: "Cetirizine", type: "OTC", category: "Allergy" },
+      { brand: "Telfast 180 mg", salt: "Fexofenadine", type: "OTC", category: "Allergy" },
+      { brand: "Emilora 10 mg", salt: "Loratadine", type: "OTC", category: "Allergy" },
+      { brand: "Clarinase Repetabs", salt: "Loratadine 5 mg + Pseudoephedrine 120 mg", type: "OTC", category: "Allergy / Congestion" },
+      { brand: "Lorinase", salt: "Loratadine + Pseudoephedrine Syrup", type: "OTC", category: "Allergy / Congestion" },
+      { brand: "Chlorohistol", salt: "Chlorpheniramine Syrup", type: "OTC", category: "Allergy" },
+      { brand: "Fenistil Oral Drops", salt: "Dimetindene Maleate", type: "OTC", category: "Allergy" },
+      { brand: "Ventolin", salt: "Salbutamol", type: "Prescription", category: "Asthma / Inhaler" },
+      { brand: "Symbicort Turbuhaler", salt: "Budesonide + Formoterol (80/4.5 mcg)", type: "Prescription", category: "Asthma / Inhaler" },
+
+      // Thyroid
+      { brand: "Euthyrox 50 mcg / 100 mcg", salt: "Levothyroxine Sodium", type: "Prescription", category: "Thyroid" },
+
+      // Dubai Pharmacy Approved Multivitamins (Life Pharmacy / BinSina / Aster)
+      { brand: "Centrum Adult Multivitamin", salt: "Multivitamins + Minerals + Antioxidants", type: "Vitamin", category: "Multivitamin" },
+      { brand: "Centrum Silver 50+ with Lutein", salt: "Multivitamins + Minerals + Lutein (50+)", type: "Vitamin", category: "Multivitamin / Senior" },
+      { brand: "Centrum Women Multivitamin", salt: "Multivitamins + Iron + Folic Acid + Calcium", type: "Vitamin", category: "Multivitamin / Women" },
+      { brand: "Vitabiotics Wellman Original", salt: "Multivitamins + Siberian Ginseng + Zinc + CoQ10", type: "Vitamin", category: "Multivitamin / Men" },
+      { brand: "Vitabiotics Wellwoman Original", salt: "Multivitamins + Evening Primrose + Iron + B12", type: "Vitamin", category: "Multivitamin / Women" },
+      { brand: "Vitabiotics Pregnacare Original", salt: "Folic Acid 400 mcg + Vitamin D3 + Iron + B12", type: "Vitamin", category: "Prenatal / Vitamin" },
+      { brand: "Vitabiotics Menopace Plus", salt: "Multivitamins + Soy Isoflavones + Botanicals", type: "Vitamin", category: "Women / Menopause" },
+      { brand: "Pharmaton Capsules", salt: "Multivitamins + Minerals + Ginseng G115", type: "Vitamin", category: "Energy / Multivitamin" },
+      { brand: "Berocca Performance Effervescent", salt: "Vitamin B Complex + Vitamin C 500 mg + Magnesium + Zinc", type: "Vitamin", category: "Energy / Vitamin B-C" },
+      { brand: "Supradyn Energy", salt: "Multivitamins + Minerals + Coenzyme Q10", type: "Vitamin", category: "Energy / Multivitamin" },
+      { brand: "Sunshine Nutrition A to Z Men's Multivitamin", salt: "Multivitamins + Minerals + Amino Acids", type: "Vitamin", category: "Multivitamin / Men" },
+      { brand: "Sunshine Nutrition A to Z Women's Multivitamin", salt: "Multivitamins + Iron + Biotin + Calcium", type: "Vitamin", category: "Multivitamin / Women" },
+      { brand: "Now Foods Daily Vits", salt: "Multivitamins + Lutein + Lycopene", type: "Vitamin", category: "Multivitamin" },
+
+      // Dubai Pharmacy Approved Vitamin D3 & Bone Health
+      { brand: "Vita-D 10,000 IU", salt: "Cholecalciferol (Vitamin D3) 10,000 IU", type: "Vitamin", category: "Vitamin D" },
+      { brand: "Amerix", salt: "Cholecalciferol (Vitamin D3)", type: "Vitamin", category: "Vitamin D" },
+      { brand: "QuestD (1K / 5K / 10K / 50K IU)", salt: "Cholecalciferol (Vitamin D3)", type: "Vitamin", category: "Vitamin D" },
+      { brand: "Sunshine Nutrition Vitamin D3 (1000 / 5000 IU)", salt: "Cholecalciferol (Vitamin D3)", type: "Vitamin", category: "Vitamin D" },
+      { brand: "Solgar Vitamin D3 5000 IU", salt: "Cholecalciferol (Vitamin D3) 5000 IU", type: "Vitamin", category: "Vitamin D" },
+      { brand: "Organic Earth Vitamin D3 + K2", salt: "Cholecalciferol (Vitamin D3) + Menaquinone (Vitamin K2)", type: "Supplement/Herbal", category: "Bone / Vitamin D+K2" },
+      { brand: "Vitabiotics Osteocare", salt: "Calcium + Magnesium + Vitamin D3 + Zinc", type: "Vitamin", category: "Bone / Calcium" },
+      { brand: "Caltrate 600 mg + Vitamin D", salt: "Calcium Carbonate 600 mg + Vitamin D3", type: "Vitamin", category: "Bone / Calcium" },
+      { brand: "Sunshine Nutrition Calcium Magnesium Zinc + D3", salt: "Calcium + Magnesium + Zinc + Vitamin D3", type: "Vitamin", category: "Bone / Minerals" },
+
+      // Dubai Pharmacy Approved Vitamin C, B-Complex, Iron & Minerals
+      { brand: "Sunshine Nutrition Vitamin C 1000 mg Effervescent", salt: "Ascorbic Acid (Vitamin C) 1000 mg", type: "Vitamin", category: "Vitamin C / Immunity" },
+      { brand: "Sunshine Nutrition Vitamin C 1000 mg + Rose Hips", salt: "Ascorbic Acid 1000 mg + Rose Hips", type: "Vitamin", category: "Vitamin C / Immunity" },
+      { brand: "21st Century Vitamin C 500 mg", salt: "Ascorbic Acid (Vitamin C) 500 mg", type: "Vitamin", category: "Vitamin C / Immunity" },
+      { brand: "Nature's Bounty Chelated Zinc 50 mg", salt: "Zinc Gluconate 50 mg", type: "Vitamin", category: "Zinc / Immunity" },
+      { brand: "Neurobion", salt: "Vitamin B1 (Thiamine) + B6 + B12", type: "Vitamin", category: "Nerve / Vitamin B" },
+      { brand: "Sunshine Nutrition Vitamin B12 1000 mcg", salt: "Cyanocobalamin / Vitamin B12 1000 mcg", type: "Vitamin", category: "Vitamin B12" },
+      { brand: "Sunshine Nutrition B Complex + Vitamin C", salt: "Vitamin B Complex + Vitamin C 1000 mg", type: "Vitamin", category: "Energy / Vitamin B-C" },
+      { brand: "Vitabiotics Feroglobin B12", salt: "Iron + Folic Acid + Vitamin B12 + Zinc", type: "Vitamin", category: "Iron / Anemia" },
+      { brand: "Floradix Liquid Iron + Vitamins", salt: "Ferrous Gluconate + B Vitamins + Vitamin C", type: "Vitamin", category: "Iron / Anemia" },
+      { brand: "Sunshine Nutrition Chelated Magnesium 400 mg", salt: "Chelated Magnesium 400 mg", type: "Supplement/Herbal", category: "Magnesium / Muscle & Sleep" },
+      { brand: "Sunshine Nutrition Magnesium + Vitamin B6", salt: "Magnesium + Pyridoxine (Vitamin B6)", type: "Supplement/Herbal", category: "Magnesium / Nerve & Sleep" },
+      { brand: "Radiant Platinum Magnesium 400 mg", salt: "Magnesium 400 mg", type: "Supplement/Herbal", category: "Magnesium / Stress & Sleep" },
+      { brand: "Noble Nature Magnesium Glycinate", salt: "Magnesium Glycinate", type: "Supplement/Herbal", category: "Magnesium / Sleep" },
+
+      // Dubai Pharmacy Approved Omega-3, Heart, Hair/Skin, Joint & Herbal Supplements
+      { brand: "Sunshine Nutrition Omega-3 Fish Oil 1000 mg", salt: "EPA + DHA Fish Oil 1000 mg", type: "Supplement/Herbal", category: "Omega-3 / Heart" },
+      { brand: "Sunshine Nutrition Ultra Concentrate Omega-3 950 mg", salt: "Concentrated EPA + DHA 950 mg", type: "Supplement/Herbal", category: "Omega-3 / Heart" },
+      { brand: "Nordic Naturals Complete Omega-D3", salt: "Omega-3 (EPA + DHA) + Vitamin D3", type: "Supplement/Herbal", category: "Omega-3 + Vitamin D3" },
+      { brand: "Radiant Platinum Omega-3 Fish Oil 1000 mg", salt: "EPA + DHA Fish Oil 1000 mg", type: "Supplement/Herbal", category: "Omega-3 / Heart" },
+      { brand: "CoQ10 / Coenzyme Q10 (Now Foods / Mother Nature's)", salt: "Ubiquinone (Coenzyme Q10)", type: "Supplement/Herbal", category: "Heart / Statin Support" },
+      { brand: "Vitabiotics Perfectil Original", salt: "Biotin + Zinc + Selenium + Grape Seed Extract", type: "Supplement/Herbal", category: "Hair, Skin & Nails" },
+      { brand: "Nature's Bounty Hair, Skin & Nails", salt: "Biotin + Collagen + Vitamin C & E", type: "Supplement/Herbal", category: "Hair, Skin & Nails" },
+      { brand: "Sunshine Nutrition Hair Max", salt: "Biotin + Keratin + Zinc + B Vitamins", type: "Supplement/Herbal", category: "Hair, Skin & Nails" },
+      { brand: "Neocell Super Collagen + Vitamin C", salt: "Hydrolyzed Collagen Types 1 & 3 + Vitamin C", type: "Supplement/Herbal", category: "Collagen / Skin & Joints" },
+      { brand: "Vitabiotics Jointace Max", salt: "Glucosamine + Chondroitin + Collagen + Turmeric", type: "Supplement/Herbal", category: "Joint Support" },
+      { brand: "CH-Alpha Collagen Vials", salt: "Bioactive Collagen Peptides + Vitamin C", type: "Supplement/Herbal", category: "Joint Support" },
+      { brand: "GNC Herbal Plus Milk Thistle 200 mg", salt: "Silymarin (Milk Thistle Extract)", type: "Supplement/Herbal", category: "Liver Support / Herbal" },
+      { brand: "Nature's Bounty Green Tea Extract", salt: "Green Tea Polyphenols (EGCG)", type: "Supplement/Herbal", category: "Antioxidant / Herbal" },
+      { brand: "Sona Selenium 100 mcg", salt: "Selenium 100 mcg", type: "Supplement/Herbal", category: "Thyroid / Mineral" },
+      { brand: "NOW Kelp 150 mcg", salt: "Kelp (Natural Iodine 150 mcg)", type: "Supplement/Herbal", category: "Thyroid / Supplement" },
+
+      // Common UAE Prescription Generic Names (active ingredient lookup)
+      { brand: "Metformin (Generic)", salt: "Metformin", type: "Prescription", category: "Diabetes" },
+      { brand: "Glimepiride (Generic)", salt: "Glimepiride", type: "Prescription", category: "Diabetes" },
+      { brand: "Gliclazide (Generic)", salt: "Gliclazide", type: "Prescription", category: "Diabetes" },
+      { brand: "Sitagliptin (Generic)", salt: "Sitagliptin", type: "Prescription", category: "Diabetes" },
+      { brand: "Vildagliptin (Generic)", salt: "Vildagliptin", type: "Prescription", category: "Diabetes" },
+      { brand: "Dapagliflozin (Generic)", salt: "Dapagliflozin", type: "Prescription", category: "Diabetes / Kidney" },
+      { brand: "Empagliflozin (Generic)", salt: "Empagliflozin", type: "Prescription", category: "Diabetes / Kidney" },
+      { brand: "Pioglitazone (Generic)", salt: "Pioglitazone", type: "Prescription", category: "Diabetes" },
+      { brand: "Amlodipine (Generic)", salt: "Amlodipine", type: "Prescription", category: "BP / Cardiac" },
+      { brand: "Bisoprolol (Generic)", salt: "Bisoprolol", type: "Prescription", category: "BP / Cardiac" },
+      { brand: "Telmisartan (Generic)", salt: "Telmisartan", type: "Prescription", category: "BP / Cardiac" },
+      { brand: "Losartan (Generic)", salt: "Losartan", type: "Prescription", category: "BP / Cardiac" },
+      { brand: "Atorvastatin (Generic)", salt: "Atorvastatin", type: "Prescription", category: "Cholesterol" },
+      { brand: "Rosuvastatin (Generic)", salt: "Rosuvastatin", type: "Prescription", category: "Cholesterol" },
+      { brand: "Rivaroxaban (Generic)", salt: "Rivaroxaban", type: "Prescription", category: "Blood Thinner" },
+      { brand: "Esomeprazole (Generic)", salt: "Esomeprazole", type: "Prescription", category: "Acidity / GI" },
+      { brand: "Omeprazole (Generic)", salt: "Omeprazole", type: "OTC", category: "Acidity / GI" },
+      { brand: "Loperamide (Generic)", salt: "Loperamide", type: "OTC", category: "Diarrhea / GI" },
+      { brand: "Paracetamol (Generic)", salt: "Paracetamol / Acetaminophen", type: "OTC", category: "Pain / Fever" },
+      { brand: "Ibuprofen (Generic)", salt: "Ibuprofen", type: "OTC", category: "Pain / NSAID" },
+      { brand: "Diclofenac (Generic)", salt: "Diclofenac", type: "Prescription", category: "Pain / NSAID" },
+      { brand: "Amoxicillin (Generic)", salt: "Amoxicillin", type: "Prescription", category: "Antibiotic" },
+      { brand: "Azithromycin (Generic)", salt: "Azithromycin", type: "Prescription", category: "Antibiotic" },
+      { brand: "Cetirizine (Generic)", salt: "Cetirizine", type: "OTC", category: "Allergy" },
+      { brand: "Loratadine (Generic)", salt: "Loratadine", type: "OTC", category: "Allergy" },
+      { brand: "Levothyroxine (Generic)", salt: "Levothyroxine", type: "Prescription", category: "Thyroid" },
+      { brand: "Cholecalciferol / Vitamin D3 (Generic)", salt: "Cholecalciferol", type: "Vitamin", category: "Vitamin D" },
+      { brand: "Omega-3 Fatty Acids (Generic)", salt: "EPA + DHA", type: "Supplement/Herbal", category: "Omega-3 / Heart" },
+      { brand: "Magnesium (Generic)", salt: "Magnesium", type: "Supplement/Herbal", category: "Mineral / Supplement" },
+      { brand: "Biotin (Generic)", salt: "Biotin (Vitamin B7)", type: "Vitamin", category: "Hair, Skin & Nails" },
     ];
 
     let sb = null;
@@ -922,10 +1151,32 @@
     const userEmailBadge = document.getElementById("userEmailBadge");
     const resultBox = document.getElementById("result");
 
+    function escHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
     function normalizeDate(val) {
       if (!val) return null;
       const s = String(val).trim();
       return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null;
+    }
+
+    function typeBadgeClass(type) {
+      if (type === "OTC") return "pill pill-otc";
+      if (type === "Vitamin") return "pill pill-vit";
+      if (type === "Supplement/Herbal") return "pill pill-supp";
+      return "pill pill-rx";
+    }
+
+    function shortTypeLabel(type) {
+      if (type === "Supplement/Herbal") return "Supplement";
+      if (type === "Prescription") return "Rx";
+      return type;
     }
 
     function showAuth() {
@@ -1033,12 +1284,12 @@
           const pillCls = status === "Active" ? "pill pill-active" : "pill";
           return `
             <tr>
-              <td><div class="share-url">${url}</div></td>
-              <td>${new Date(s.expires_at).toLocaleDateString()}</td>
+              <td><div class="share-url">${escHtml(url)}</div></td>
+              <td>${escHtml(new Date(s.expires_at).toLocaleDateString())}</td>
               <td><span class="${pillCls}">${status}</span></td>
               <td style="white-space:nowrap;">
-                <button class="secondary" style="padding:5px 10px;font-size:0.78rem;" onclick="copyShareUrl('${url}')">Copy</button>
-                ${s.is_active ? `<button class="danger" onclick="revokeShareLink('${s.token}')">Revoke</button>` : ""}
+                <button class="secondary" style="padding:5px 10px;font-size:0.78rem;" onclick="copyShareUrl('${escHtml(url)}')">Copy</button>
+                ${s.is_active ? `<button class="danger" onclick="revokeShareLink('${escHtml(s.token)}')">Revoke</button>` : ""}
               </td>
             </tr>
           `;
@@ -1085,10 +1336,10 @@
         ? meds
             .map(
               (m) =>
-                `<tr><td><strong>${m.name}</strong></td><td>${m.dose || "-"}</td><td>${m.freq || "-"}</td><td><span class="pill">${m.type || "Prescription"}</span></td><td>${m.start_date || "-"}</td><td class="no-print"><button class="danger" onclick="deleteRow('medications','${m.id}')">Remove</button></td></tr>`
+                `<tr><td><strong>${escHtml(m.name)}</strong></td><td>${escHtml(m.dose || "-")}</td><td>${escHtml(m.freq || "-")}</td><td><span class="${typeBadgeClass(m.type)}">${escHtml(m.type || "Prescription")}</span></td><td>${escHtml(m.start_date || "-")}</td><td class="no-print"><button class="danger" onclick="deleteRow('medications','${escHtml(m.id)}')">Remove</button></td></tr>`
             )
             .join("")
-        : '<tr><td colspan="6" style="color:#64748b;">No medications saved yet.</td></tr>';
+        : '<tr><td colspan="6" style="color:#64748b;">No medications or supplements saved yet.</td></tr>';
     }
 
     function renderLabs() {
@@ -1104,8 +1355,8 @@
                   : l.flag === "Normal"
                   ? "pill pill-normal"
                   : "pill";
-              const flagCell = l.flag ? `<span class="${pillCls}">${l.flag}</span>` : "-";
-              return `<tr><td><strong>${l.test}</strong></td><td>${l.value}</td><td>${l.unit || "-"}</td><td>${flagCell}</td><td>${l.report_date || "-"}</td><td class="no-print"><button class="danger" onclick="deleteRow('lab_results','${l.id}')">Remove</button></td></tr>`;
+              const flagCell = l.flag ? `<span class="${pillCls}">${escHtml(l.flag)}</span>` : "-";
+              return `<tr><td><strong>${escHtml(l.test)}</strong></td><td>${escHtml(l.value)}</td><td>${escHtml(l.unit || "-")}</td><td>${flagCell}</td><td>${escHtml(l.report_date || "-")}</td><td class="no-print"><button class="danger" onclick="deleteRow('lab_results','${escHtml(l.id)}')">Remove</button></td></tr>`;
             })
             .join("")
         : '<tr><td colspan="6" style="color:#64748b;">No lab results saved yet.</td></tr>';
@@ -1122,7 +1373,7 @@
                   : ev.severity === "Moderate"
                   ? "pill pill-warn"
                   : "pill";
-              return `<tr><td>${ev.event_type}</td><td><strong>${ev.name}</strong></td><td>${ev.event_date || "-"}</td><td><span class="${sevCls}">${ev.severity}</span></td><td>${ev.notes || "-"}</td><td class="no-print"><button class="danger" onclick="deleteRow('health_events','${ev.id}')">Remove</button></td></tr>`;
+              return `<tr><td>${escHtml(ev.event_type)}</td><td><strong>${escHtml(ev.name)}</strong></td><td>${escHtml(ev.event_date || "-")}</td><td><span class="${sevCls}">${escHtml(ev.severity)}</span></td><td>${escHtml(ev.notes || "-")}</td><td class="no-print"><button class="danger" onclick="deleteRow('health_events','${escHtml(ev.id)}')">Remove</button></td></tr>`;
             })
             .join("")
         : '<tr><td colspan="6" style="color:#64748b;">No symptoms or new diseases logged yet.</td></tr>';
@@ -1133,31 +1384,135 @@
       await loadUserData();
     };
 
-    // Autocomplete
+    // Smart Ranked Autocomplete (brand, active ingredient, or condition + keyboard navigation)
+    function searchMedicines(query) {
+      const q = query.trim().toLowerCase();
+      if (!q) return [];
+      const scored = [];
+      for (const item of MEDICINE_BRANDS) {
+        const b = item.brand.toLowerCase();
+        const s = item.salt.toLowerCase();
+        const c = item.category.toLowerCase();
+        let score = 0;
+        if (b.startsWith(q)) score = 100;
+        else if (s.startsWith(q)) score = 80;
+        else if (b.includes(q)) score = 60;
+        else if (s.includes(q)) score = 50;
+        else if (c.includes(q)) score = 30;
+        if (score > 0) scored.push({ item, score });
+      }
+      scored.sort((a, b) => b.score - a.score || a.item.brand.localeCompare(b.item.brand));
+      return scored.slice(0, 15).map((x) => x.item);
+    }
+
+    function attachMedicineAutocomplete(inputEl, boxEl, hintEl, typeSelectEl) {
+      let currentMatches = [];
+      let activeIndex = -1;
+
+      function hideBox() {
+        boxEl.style.display = "none";
+        activeIndex = -1;
+      }
+
+      function selectItem(m) {
+        inputEl.value = m.brand;
+        if (typeSelectEl && m.type) typeSelectEl.value = m.type;
+        if (hintEl) hintEl.textContent = `Active ingredient: ${m.salt} • ${m.category}`;
+        hideBox();
+      }
+
+      function updateActiveHighlight() {
+        const rows = boxEl.querySelectorAll(".suggestion-item");
+        rows.forEach((row, idx) => row.classList.toggle("active", idx === activeIndex));
+        if (activeIndex >= 0 && rows[activeIndex]) {
+          rows[activeIndex].scrollIntoView({ block: "nearest" });
+        }
+      }
+
+      inputEl.addEventListener("input", () => {
+        const q = inputEl.value.trim();
+        if (hintEl) hintEl.textContent = "";
+        if (!q) {
+          currentMatches = [];
+          hideBox();
+          return;
+        }
+        currentMatches = searchMedicines(q);
+        activeIndex = -1;
+
+        if (!currentMatches.length) {
+          boxEl.innerHTML = `<div class="suggestion-empty">No preset match — you can still add "${escHtml(q)}" directly.</div>`;
+          boxEl.style.display = "block";
+          return;
+        }
+
+        boxEl.innerHTML = currentMatches
+          .map(
+            (m, idx) => `
+              <div class="suggestion-item" data-idx="${idx}">
+                <div class="suggestion-top">
+                  <strong>${escHtml(m.brand)}</strong>
+                  <span class="${typeBadgeClass(m.type)}">${escHtml(shortTypeLabel(m.type))}</span>
+                </div>
+                <div class="suggestion-meta">${escHtml(m.salt)} • ${escHtml(m.category)}</div>
+              </div>
+            `
+          )
+          .join("");
+        boxEl.style.display = "block";
+      });
+
+      inputEl.addEventListener("keydown", (e) => {
+        if (boxEl.style.display === "none" || !currentMatches.length) return;
+        if (e.key === "ArrowDown") {
+          e.preventDefault();
+          activeIndex = (activeIndex + 1) % currentMatches.length;
+          updateActiveHighlight();
+        } else if (e.key === "ArrowUp") {
+          e.preventDefault();
+          activeIndex = (activeIndex - 1 + currentMatches.length) % currentMatches.length;
+          updateActiveHighlight();
+        } else if (e.key === "Enter" && activeIndex >= 0) {
+          e.preventDefault();
+          selectItem(currentMatches[activeIndex]);
+        } else if (e.key === "Escape") {
+          hideBox();
+        }
+      });
+
+      boxEl.addEventListener("click", (e) => {
+        const item = e.target.closest(".suggestion-item");
+        if (!item) return;
+        const idx = Number(item.dataset.idx);
+        if (currentMatches[idx]) selectItem(currentMatches[idx]);
+      });
+
+      document.addEventListener("click", (e) => {
+        if (!e.target.closest(`#${inputEl.id}`) && !e.target.closest(`#${boxEl.id}`)) {
+          hideBox();
+        }
+      });
+    }
+
     const medNameInput = document.getElementById("medName");
-    const suggestionsBox = document.getElementById("brandSuggestions");
-    medNameInput.addEventListener("input", () => {
-      const q = medNameInput.value.trim().toLowerCase();
-      const matches = q ? MEDICINE_BRANDS.filter((m) => m.brand.toLowerCase().startsWith(q)) : [];
-      if (!matches.length) { suggestionsBox.style.display = "none"; return; }
-      suggestionsBox.innerHTML = matches.map((m) => `<div class="suggestion-item" data-brand="${m.brand}" data-type="${m.type}"><strong>${m.brand}</strong> <small>(${m.salt})</small></div>`).join("");
-      suggestionsBox.style.display = "block";
-    });
-    suggestionsBox.addEventListener("click", (e) => {
-      const item = e.target.closest(".suggestion-item");
-      if (!item) return;
-      medNameInput.value = item.dataset.brand;
-      document.getElementById("medType").value = item.dataset.type;
-      suggestionsBox.style.display = "none";
-    });
-    document.addEventListener("click", (e) => {
-      if (!e.target.closest("#medName") && !e.target.closest("#brandSuggestions")) suggestionsBox.style.display = "none";
-    });
+    const medSaltHint = document.getElementById("medSaltHint");
+    attachMedicineAutocomplete(
+      medNameInput,
+      document.getElementById("brandSuggestions"),
+      medSaltHint,
+      document.getElementById("medType")
+    );
+    attachMedicineAutocomplete(
+      document.getElementById("newItem"),
+      document.getElementById("newItemSuggestions"),
+      document.getElementById("newItemSaltHint"),
+      null
+    );
 
     // Add rows to Supabase
     document.getElementById("addMedBtn").addEventListener("click", async () => {
       const name = medNameInput.value.trim();
-      if (!name) return alert("Please enter a medicine name.");
+      if (!name) return alert("Please enter a medicine, vitamin, or supplement name.");
       const { error } = await sb.from("medications").insert({
         user_id: currentUser.id,
         name,
@@ -1166,8 +1521,12 @@
         type: document.getElementById("medType").value,
         start_date: normalizeDate(document.getElementById("medStart").value),
       });
-      if (error) return alert(`Could not save medicine: ${error.message}`);
-      medNameInput.value = ""; document.getElementById("medDose").value = ""; document.getElementById("medFreq").value = ""; document.getElementById("medStart").value = "";
+      if (error) return alert(`Could not save item: ${error.message}`);
+      medNameInput.value = "";
+      medSaltHint.textContent = "";
+      document.getElementById("medDose").value = "";
+      document.getElementById("medFreq").value = "";
+      document.getElementById("medStart").value = "";
       await loadUserData();
     });
 
@@ -1184,7 +1543,10 @@
         report_date: normalizeDate(document.getElementById("labDate").value),
       });
       if (error) return alert(`Could not save lab result: ${error.message}`);
-      document.getElementById("labTest").value = ""; document.getElementById("labValue").value = ""; document.getElementById("labUnit").value = ""; document.getElementById("labDate").value = "";
+      document.getElementById("labTest").value = "";
+      document.getElementById("labValue").value = "";
+      document.getElementById("labUnit").value = "";
+      document.getElementById("labDate").value = "";
       await loadUserData();
     });
 
@@ -1200,7 +1562,9 @@
         notes: document.getElementById("eventNotes").value.trim(),
       });
       if (error) return alert(`Could not save event: ${error.message}`);
-      document.getElementById("eventName").value = ""; document.getElementById("eventDate").value = ""; document.getElementById("eventNotes").value = "";
+      document.getElementById("eventName").value = "";
+      document.getElementById("eventDate").value = "";
+      document.getElementById("eventNotes").value = "";
       await loadUserData();
     });
 
@@ -1276,7 +1640,7 @@
         showApp();
         document.getElementById("profileStatus").textContent =
           insertedCount > 0
-            ? `Prescription read & saved (${insertedCount} medicine(s)). Please verify details.`
+            ? `Prescription read & saved (${insertedCount} item(s)). Please verify details.`
             : "Prescription read & profile updated (no medicine rows detected; add manually if needed).";
         status.textContent = "";
       } catch (err) {
@@ -1384,7 +1748,7 @@
       };
       const newItem = document.getElementById("newItem").value.trim();
       const historyNotes = document.getElementById("historyNotes").value.trim();
-      if (!meds.length && !events.length && !newItem) return alert("Please add at least one medication, symptom/disease event, or new medicine.");
+      if (!meds.length && !events.length && !newItem) return alert("Please add at least one medication, supplement, symptom/disease event, or new item.");
 
       resultBox.textContent = "Running chronic-care & GP safety check...";
       try {
