@@ -1121,6 +1121,65 @@
     .care-ai-wrap[dir="rtl"] .care-card.lifestyle { border-right-color: var(--success); }
     .care-ai-wrap[dir="rtl"] .care-card.supps { border-right-color: #7c3aed; }
     .care-ai-wrap[dir="rtl"] .care-card.rules { border-right-color: #d97706; }
+    /* ---- Clean Loading Spinner ---- */
+.btn-loading {
+  opacity: 0.72;
+  pointer-events: none;
+  cursor: wait !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.btn-spinner {
+  width: 15px;
+  height: 15px;
+  border: 2.2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #ffffff;
+  border-radius: 50%;
+  animation: medsafe-spin 0.7s linear infinite;
+  display: inline-block;
+}
+@keyframes medsafe-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ---- Clinic-Grade Print / Save PDF ---- */
+@media print {
+  @page { margin: 12mm; size: A4; }
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    font-size: 11pt !important;
+    line-height: 1.45 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  header, nav, .tabs, .tab-bar, button, .btn, input, select, textarea,
+  form, .upload-box, .auth-bar, .no-print, #toast, .share-controls {
+    display: none !important;
+  }
+  .card, section, .panel {
+    box-shadow: none !important;
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 6px !important;
+    padding: 12px 14px !important;
+    margin-bottom: 10px !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  table { width: 100% !important; border-collapse: collapse !important; font-size: 10pt !important; }
+  th, td { border-bottom: 1px solid #e2e8f0 !important; padding: 6px 8px !important; text-align: left !important; }
+  th { background: #f1f5f9 !important; font-weight: 700 !important; }
+  .allergies-highlight, [data-print="allergy"] {
+    background: #fef2f2 !important;
+    border: 1.5px solid #dc2626 !important;
+    color: #991b1b !important;
+    padding: 8px 10px !important;
+    border-radius: 6px !important;
+    font-weight: 700 !important;
+  }
+}
   </style>
 </head>
 <body>
@@ -3470,7 +3529,28 @@ document.getElementById("medMealTiming").value = "";
       if (data.session) { status.textContent = ""; return; }
       status.textContent = "Account created! Now click Log In.";
     });
-    logoutBtn.addEventListener("click", async () => { if (sb) await sb.auth.signOut(); });
+    // ---- Clear Previous User's Data on Logout ----
+    function clearAppStateOnLogout() {
+      localStorage.removeItem("medsafe_state");
+      sessionStorage.clear();
+
+      [
+        "analysisResult", "safetyReport", "translatedSummary",
+        "carePlanOutput", "carePlanContainer", "medList", "labList", "eventList"
+      ].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.innerHTML = "";
+      });
+
+      document.querySelectorAll("input:not([type='email']):not([type='password']), textarea").forEach((el) => {
+        el.value = "";
+      });
+    }
+
+    logoutBtn.addEventListener("click", async () => {
+      if (sb) await sb.auth.signOut();
+      clearAppStateOnLogout();
+    });
 
     document.getElementById("manualBtn").addEventListener("click", showApp);
     switchModeBtn.addEventListener("click", showEntry);
