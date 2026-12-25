@@ -1224,7 +1224,7 @@
       #appScreen > :not(#appTabs) {
         grid-column: 2;
       }
-    }
+    } 
   </style>
 </head>
 <body>
@@ -3758,6 +3758,34 @@ document.getElementById("medMealTiming").value = "";
       const password = document.getElementById("authPassword").value;
       if (!email || password.length < 6) { status.textContent = "Please enter a valid email and a password with at least 6 characters."; return; }
       status.textContent = "Creating account...";
+      // 1. Email format check
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+      if (!emailRegex.test(email)) {
+        status.textContent = "Please enter a valid email address (e.g., name@gmail.com).";
+        return;
+      }
+
+      // 2. Password length check
+      if (!password || password.length < 6) {
+        status.textContent = "Password must be at least 6 characters long.";
+        return;
+      }
+
+      // 3. Domain MX check (blocks fake/typo domains like @gmaill.com)
+      status.textContent = "Checking email...";
+      try {
+        const checkRes = await fetch(`/api/check-email?email=${encodeURIComponent(email)}`);
+        if (checkRes.ok) {
+          const checkData = await checkRes.json();
+          if (!checkData.valid) {
+            status.textContent = checkData.reason || "Invalid email domain. Please check for typos.";
+            return;
+          }
+        }
+      } catch {
+        // Temporary network issue — don't block signup
+      }
+
       const { data, error } = await sb.auth.signUp({ email, password });
       if (error) { status.textContent = error.message; return; }
       if (data.session) { status.textContent = ""; return; }

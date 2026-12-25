@@ -3,7 +3,7 @@ import path from "path";
 import { fileURLToPath } from "url";
 import { createClient } from "@supabase/supabase-js";
 import { GoogleGenAI } from "@google/genai";
-
+import dns from "dns/promises";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
@@ -769,7 +769,24 @@ app.get("/api/drug-search", async (req, res) => {
     res.json({ results: [] });
   }
 });
+app.get("/api/check-email", async (req, res) => {
+  const email = String(req.query.email || "").trim().toLowerCase();
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+  if (!emailRegex.test(email)) {
+    return res.json({ valid: false, reason: "Invalid email format. Please enter a valid email (e.g., name@gmail.com)." });
+  }
 
+  const domain = email.split("@")[1];
+  try {
+    const records = await dns.resolveMx(domain);
+    if (!records || records.length === 0) {
+      return res.json({ valid: false, reason: "This email domain cannot receive emails." });
+    }
+    res.json({ valid: true });
+  } catch {
+    res.json({ valid: false, reason: `The domain "@${domain}" does not exist. Please check for typos.` });
+  }
+});
 app.listen(port, () => {
   console.log(`Server running on port ${port}`);
 });
