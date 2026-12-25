@@ -3337,6 +3337,8 @@ document.getElementById("medMealTiming").value = "";
       return scored.slice(0, 15).map((x) => x.item);
     }
 
+    let apiSearchTimer = null;
+
     function attachMedicineAutocomplete(inputEl, boxEl, hintEl, previewEl, typeSelectEl, doseInputEl) {
       let currentMatches = [];
       let activeIndex = -1;
@@ -3362,16 +3364,8 @@ document.getElementById("medMealTiming").value = "";
         }
       }
 
-      inputEl.addEventListener("input", () => {
-        const q = inputEl.value.trim();
-        if (hintEl) hintEl.textContent = "";
-        if (previewEl) updatePreviewAlertsFor(inputEl, previewEl, doseInputEl);
-        if (!q) {
-          currentMatches = [];
-          hideBox();
-          return;
-        }
-        currentMatches = searchMedicines(q);
+      function renderSuggestions(list, q) {
+        currentMatches = list;
         activeIndex = -1;
 
         if (!currentMatches.length) {
@@ -3394,6 +3388,43 @@ document.getElementById("medMealTiming").value = "";
           )
           .join("");
         boxEl.style.display = "block";
+      }
+
+      inputEl.addEventListener("input", () => {
+        const q = inputEl.value.trim();
+        if (hintEl) hintEl.textContent = "";
+        if (previewEl) updatePreviewAlertsFor(inputEl, previewEl, doseInputEl);
+        clearTimeout(apiSearchTimer);
+
+        if (!q) {
+          currentMatches = [];
+          hideBox();
+          return;
+        }
+
+        const localMatches = searchMedicines(q);
+        renderSuggestions(localMatches, q);
+
+        // Local list-il 5-il kuravu results aanengil RxNorm API-il search cheyyuka
+        if (q.length >= 3 && localMatches.length < 5) {
+          apiSearchTimer = setTimeout(async () => {
+            try {
+              const res = await fetch(`/api/drug-search?q=${encodeURIComponent(q)}`);
+              if (!res.ok) return;
+              const data = await res.json();
+              if (!data.results?.length) return;
+              if (inputEl.value.trim() !== q) return;
+
+              const existingNames = new Set(localMatches.map((m) => m.brand.toLowerCase()));
+              const extras = data.results.filter((r) => !existingNames.has(r.brand.toLowerCase()));
+              if (extras.length) {
+                renderSuggestions([...localMatches, ...extras], q);
+              }
+            } catch {
+              // Silent fail — local list continue to work
+            }
+          }, 350);
+        }
       });
 
       if (doseInputEl && previewEl) {

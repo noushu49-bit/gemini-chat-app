@@ -48,7 +48,16 @@ async function generateWithFallback(contents, config = undefined) {
   }
   throw lastErr;
 }
-
+app.use((req, res, next) => {
+  res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  next();
+});
+app.use((req, res, next) => {
+  if (req.headers["x-forwarded-proto"] === "http") {
+    return res.redirect(301, `https://${req.headers.host}${req.url}`);
+  }
+  next();
+});
 app.use(express.json({ limit: "15mb" }));
 // ---- Security: Supabase JWT Auth & Rate Limiting ----
 const rateLimitMap = new Map();
@@ -722,6 +731,45 @@ For "urgency" use ONLY "Routine", "Prompt", or "Urgent".
     });
   }
 });
+// Free RxNorm Drug Search API (No API key required)
+app.get("/api/drug-search", async (req, res) => {
+  const q = String(req.query.q || "").trim();
+  if (q.length < 3) return res.json({ results: [] });
+
+  try {
+    const url = `https://rxnav.nlm.nih.gov/REST/drugs.json?name=${encodeURIComponent(q)}`;
+    const response = await fetch(url);
+    if (!response.ok) return res.json({ results: [] });
+
+    const data = await response.json();
+    const groups = data?.drugGroup?.conceptGroup || [];
+    const results = [];
+    const seen = new Set();
+
+    for (const g of groups) {
+      for (const item of g.conceptProperties || []) {
+        const name = item.name;
+        if (!name || seen.has(name.toLowerCase())) continue;
+        seen.add(name.toLowerCase());
+        results.push({
+          brand: name,
+          salt: item.synonym || "Active Ingredient (RxNorm)",
+          type: "Prescription",
+          category: "RxNorm Global DB",
+          source: "api",
+        });
+        if (results.length >= 10) break;
+      }
+      if (results.length >= 10) break;
+    }
+
+    res.json({ results });
+  } catch (err) {
+    console.error("RxNorm search error:", err.message);
+    res.json({ results: [] });
+  }
+});
+
 app.listen(port, () => {
   console.log(`Server running on port ${port}`);
 });
