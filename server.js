@@ -218,7 +218,7 @@ app.get("/doctor/:token", async (req, res) => {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MedSafe — Read-Only GP Summary</title>
+  <title>MEDIQEN — Read-Only GP Summary</title>
   <style>
     body { font-family: system-ui, sans-serif; background: #f4f7fb; color: #0f172a; margin: 0; padding: 24px; }
     .wrap { max-width: 920px; margin: 0 auto; display: grid; gap: 16px; }
@@ -238,7 +238,7 @@ app.get("/doctor/:token", async (req, res) => {
   <div class="wrap">
     <div class="card" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
       <div>
-        <h1>MedSafe — Read-Only GP Summary</h1>
+        <h1>MEDIQEN — Read-Only GP Summary</h1>
         <div class="meta">${esc(link.label || "GP Visit Summary")} • Valid until ${esc(new Date(link.expires_at).toLocaleString())}</div>
       </div>
       <button onclick="window.print()">Print / Save PDF</button>
@@ -282,13 +282,13 @@ if (sitePassword) {
   app.use((req, res, next) => {
     const authHeader = req.headers.authorization || "";
     if (!authHeader.startsWith("Basic ")) {
-      res.setHeader("WWW-Authenticate", 'Basic realm="MedSafe Platform"');
+      res.setHeader("WWW-Authenticate", 'Basic realm="MEDIQEN Platform"');
       return res.status(401).send("Authentication required");
     }
     const decoded = Buffer.from(authHeader.slice(6), "base64").toString("utf8");
     const [, password] = decoded.split(":");
     if (password !== sitePassword) {
-      res.setHeader("WWW-Authenticate", 'Basic realm="MedSafe Platform"');
+      res.setHeader("WWW-Authenticate", 'Basic realm="MEDIQEN Platform"');
       return res.status(401).send("Invalid credentials");
     }
     next();

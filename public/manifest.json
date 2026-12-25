@@ -1,6 +1,6 @@
 {
-  "name": "MedSafe — Chronic Care & GP Safety Record",
-  "short_name": "MedSafe",
+  "name": "MEDIQEN — Chronic Care & GP Safety Record",
+  "short_name": "MEDIQEN",
   "description": "Personal chronic medication tracker, lab trends, instant safety alerts, and GP summary record.",
   "start_url": "/",
   "scope": "/",

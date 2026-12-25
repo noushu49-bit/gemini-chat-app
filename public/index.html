@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MedSafe — Chronic Care & GP Safety Record</title>
+  <title>MEDIQEN — Chronic Care & GP Safety Record</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -11,7 +11,7 @@
   <meta name="theme-color" content="#0d9488" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-title" content="MedSafe" />
+  <meta name="apple-mobile-web-app-title" content="MEDIQEN" />
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/svg+xml" href="/icon.svg" />
   <style>
@@ -1137,10 +1137,10 @@
   border: 2.2px solid rgba(255, 255, 255, 0.35);
   border-top-color: #ffffff;
   border-radius: 50%;
-  animation: medsafe-spin 0.7s linear infinite;
+  animation: MEDIQEN-spin 0.7s linear infinite;
   display: inline-block;
 }
-@keyframes medsafe-spin {
+@keyframes MEDIQEN-spin {
   to { transform: rotate(360deg); }
 }
 
@@ -1239,7 +1239,7 @@
           </svg>
         </div>
         <div>
-          <h1>MedSafe</h1>
+          <h1>MEDIQEN</h1>
           <p>Chronic Care &amp; GP Safety Record</p>
         </div>
       </div>
@@ -1330,7 +1330,7 @@
 
   <!-- 3. Main Health Record Screen -->
   <main id="appScreen" class="container" style="display:none;">
-    <nav class="app-tabs no-print" id="appTabs" aria-label="MedSafe sections">
+    <nav class="app-tabs no-print" id="appTabs" aria-label="MEDIQEN sections">
       <button type="button" class="app-tab active" data-tab="overview">Overview</button>
       <button type="button" class="app-tab" data-tab="medicines">Medicines</button>
       <button type="button" class="app-tab" data-tab="labs">Labs</button>
@@ -3793,7 +3793,7 @@ document.getElementById("medMealTiming").value = "";
     });
     // ---- Clear Previous User's Data on Logout ----
     function clearAppStateOnLogout() {
-      localStorage.removeItem("medsafe_state");
+      localStorage.removeItem("MEDIQEN_state");
       sessionStorage.clear();
 
       [
@@ -4030,13 +4030,13 @@ document.getElementById("allergies").addEventListener("input", () => {
       areaEl.innerHTML = `
         <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;" role="img" aria-label="${escHtml(active.label)} trend chart">
           <defs>
-            <linearGradient id="medsafeTrendFill" x1="0" y1="0" x2="0" y2="1">
+            <linearGradient id="MEDIQENTrendFill" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stop-color="#0d9488" stop-opacity="0.22" />
               <stop offset="100%" stop-color="#0d9488" stop-opacity="0.01" />
             </linearGradient>
           </defs>
           ${gridSvg}
-          ${areaPath ? `<path d="${areaPath}" fill="url(#medsafeTrendFill)" />` : ""}
+          ${areaPath ? `<path d="${areaPath}" fill="url(#MEDIQENTrendFill)" />` : ""}
           ${pts.length >= 2 ? `<path d="${linePath}" fill="none" stroke="#0d9488" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />` : ""}
           ${dotsSvg}
         </svg>
@@ -4768,7 +4768,7 @@ document.getElementById("allergies").addEventListener("input", () => {
 
       // Default landing tab when opening Health Record
       switchTab("overview");
-      window.medsafeSwitchTab = switchTab;
+      window.MEDIQENSwitchTab = switchTab;
     })();
     // ---- Care Guide: Instant Monitoring Checklist + AI Personalized Guide ----
     const CARE_MONITORING_RULES = [
