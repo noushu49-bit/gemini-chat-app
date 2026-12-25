@@ -1180,6 +1180,47 @@
     font-weight: 700 !important;
   }
 }
+/* <--- Ningalude pazhaya CSS ivide kazhiyum ---> */
+
+    /* Desktop Left Sidebar Layout */
+    @media (min-width: 900px) {
+      .app-shell,
+      .container {
+        display: grid !important;
+        grid-template-columns: 230px 1fr;
+        gap: 24px;
+        align-items: start;
+        max-width: 1280px;
+      }
+
+      .tabs,
+      .nav-tabs {
+        display: flex !important;
+        flex-direction: column !important;
+        position: sticky;
+        top: 20px;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 14px;
+        padding: 12px;
+        gap: 6px;
+        box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+      }
+
+      .tabs button,
+      .nav-tabs button,
+      .tab-btn {
+        width: 100%;
+        text-align: left !important;
+        justify-content: flex-start !important;
+        padding: 11px 14px !important;
+        border-radius: 10px !important;
+        font-size: 14px;
+        font-weight: 500;
+      }
+    }
+
+  </style>  <!-- Ivide thottu mukalil paste cheyyuka -->
   </style>
 </head>
 <body>
