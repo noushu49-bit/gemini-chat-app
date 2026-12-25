@@ -1180,25 +1180,27 @@
     font-weight: 700 !important;
   }
 }
-/* <--- Ningalude pazhaya CSS ivide kazhiyum ---> */
-
-    /* Desktop Left Sidebar Layout */
+/* Desktop Left Sidebar — ONLY for #appScreen */
     @media (min-width: 900px) {
-      .app-shell,
-      .container {
-        display: grid !important;
-        grid-template-columns: 230px 1fr;
-        gap: 24px;
+      #appScreen {
+        display: grid;
+        grid-template-columns: 230px minmax(0, 1fr);
+        column-gap: 24px;
+        row-gap: 16px;
         align-items: start;
         max-width: 1280px;
       }
 
-      .tabs,
-      .nav-tabs {
-        display: flex !important;
-        flex-direction: column !important;
+      /* Left Sidebar (#appTabs) — Vertical list */
+      #appScreen > #appTabs {
+        grid-column: 1;
+        grid-row: 1 / span 10;
         position: sticky;
         top: 20px;
+        display: flex !important;
+        flex-direction: column !important;
+        flex-wrap: nowrap !important;
+        overflow: visible !important;
         background: #ffffff;
         border: 1px solid #e2e8f0;
         border-radius: 14px;
@@ -1207,20 +1209,22 @@
         box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
       }
 
-      .tabs button,
-      .nav-tabs button,
-      .tab-btn {
+      #appScreen > #appTabs .app-tab {
         width: 100%;
         text-align: left !important;
         justify-content: flex-start !important;
         padding: 11px 14px !important;
         border-radius: 10px !important;
-        font-size: 14px;
-        font-weight: 500;
+        font-size: 0.92rem;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+
+      /* All other cards/sections stay neatly in Column 2 */
+      #appScreen > :not(#appTabs) {
+        grid-column: 2;
       }
     }
-
-  </style>  <!-- Ivide thottu mukalil paste cheyyuka -->
   </style>
 </head>
 <body>
