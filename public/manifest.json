@@ -10,7 +10,7 @@
   "theme_color": "#0d9488",
   "icons": [
     {
-      "src": "/icon.svg",
+      "src": "/icon.png",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
