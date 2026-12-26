@@ -4,6 +4,7 @@ import { fileURLToPath } from "url";
 import { createClient } from "@supabase/supabase-js";
 import { GoogleGenAI } from "@google/genai";
 import dns from "dns/promises";
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
@@ -48,6 +49,7 @@ async function generateWithFallback(contents, config = undefined) {
   }
   throw lastErr;
 }
+
 app.use((req, res, next) => {
   res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
   next();
@@ -59,6 +61,7 @@ app.use((req, res, next) => {
   next();
 });
 app.use(express.json({ limit: "15mb" }));
+
 // ---- Security: Supabase JWT Auth & Rate Limiting ----
 const rateLimitMap = new Map();
 const RATE_LIMIT_WINDOW_MS = 60 * 1000; // 1 minute
@@ -121,6 +124,7 @@ async function requireSupabaseAuth(req, res, next) {
     return res.status(500).json({ error: "Authentication check failed." });
   }
 }
+
 function safeParseJsonObject(text) {
   const cleaned = String(text || "")
     .trim()
@@ -139,6 +143,45 @@ function safeParseJsonObject(text) {
     }
     throw new Error("Model did not return valid JSON.");
   }
+}
+
+// ---- Shared Formatting & Patient Profile Helpers ----
+function escServerHtml(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function calcBmi(heightCm, weightKg) {
+  const h = parseFloat(heightCm);
+  const w = parseFloat(weightKg);
+  if (!Number.isFinite(h) || h <= 0 || !Number.isFinite(w) || w <= 0) return null;
+  return (w / ((h / 100) * (h / 100))).toFixed(1);
+}
+
+// Note: Intentionally excludes emergencyContact so personal phone details are never sent to AI prompts
+function formatPatientForPrompt(p = {}) {
+  const safeP = p || {};
+  const height = safeP.heightCm || safeP.height_cm || "";
+  const weight = safeP.weightKg || safeP.weight_kg || "";
+  const bloodGroup = safeP.bloodGroup || safeP.blood_group || "";
+  const bmi = calcBmi(height, weight);
+
+  const lines = [
+    `Name: ${safeP.patientName || safeP.patient_name || "Not provided"}`,
+    `Age/DOB: ${safeP.ageOrDob || safeP.age_or_dob || "Not provided"}`,
+    `Primary Specialist: ${safeP.doctorName || safeP.doctor_name || "Not provided"}`,
+    `Known Allergies: ${safeP.allergies || "Not specified"}`,
+  ];
+  if (safeP.sex) lines.push(`Sex: ${safeP.sex}`);
+  if (height) lines.push(`Height: ${height} cm`);
+  if (weight) lines.push(`Weight: ${weight} kg`);
+  if (bmi) lines.push(`BMI: ${bmi} kg/m²`);
+  if (bloodGroup) lines.push(`Blood Group: ${bloodGroup}`);
+  return lines.join("\n");
 }
 
 // Public read-only Doctor Share Link route
@@ -179,12 +222,21 @@ app.get("/doctor/:token", async (req, res) => {
     const labs = labsRes.data || [];
     const events = eventsRes.data || [];
 
-    const esc = (s) =>
-      String(s ?? "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
+    const esc = escServerHtml;
+
+    const bmi = calcBmi(p.height_cm, p.weight_kg);
+    const extraItems = [
+      p.sex ? `<div><strong>Sex:</strong> ${esc(p.sex)}</div>` : "",
+      p.height_cm ? `<div><strong>Height:</strong> ${esc(p.height_cm)} cm</div>` : "",
+      p.weight_kg ? `<div><strong>Weight:</strong> ${esc(p.weight_kg)} kg</div>` : "",
+      bmi ? `<div><strong>BMI:</strong> ${esc(bmi)} kg/m²</div>` : "",
+      p.blood_group ? `<div><strong>Blood Group:</strong> ${esc(p.blood_group)}</div>` : "",
+      p.emergency_contact ? `<div><strong>Emergency Contact:</strong> ${esc(p.emergency_contact)}</div>` : "",
+    ].filter(Boolean);
+
+    const extraProfileHtml = extraItems.length
+      ? `<div style="display:flex;flex-wrap:wrap;gap:10px 20px;margin-top:10px;padding-top:10px;border-top:1px solid #e2e8f0;font-size:0.88rem;color:#334155;">${extraItems.join("")}</div>`
+      : "";
 
     const medRows = meds.length
       ? meds
@@ -253,6 +305,7 @@ app.get("/doctor/:token", async (req, res) => {
       <p><strong>Name:</strong> ${esc(p.patient_name || "-")} &nbsp;|&nbsp; <strong>Age/DOB:</strong> ${esc(p.age_or_dob || "-")} &nbsp;|&nbsp; <strong>Specialist:</strong> ${esc(p.doctor_name || "-")}</p>
       <p><strong>Known Allergies:</strong> ${esc(p.allergies || "None reported")}</p>
       <p><strong>History Notes:</strong> ${esc(p.history_notes || "None")}</p>
+      ${extraProfileHtml}
     </div>
 
     <div class="card">
@@ -306,7 +359,7 @@ app.get("/api/config", (req, res) => {
 });
 
 // 1. Extract Prescription (strict JSON + model fallback + clear errors)
-app.post("/api/extract-prescription",requireSupabaseAuth, apiRateLimiter, async (req, res) => {
+app.post("/api/extract-prescription", requireSupabaseAuth, apiRateLimiter, async (req, res) => {
   try {
     const { base64Data, mimeType } = req.body || {};
     if (!base64Data) {
@@ -371,7 +424,7 @@ Use YYYY-MM-DD for dates if visible, otherwise "". If a field is unreadable or m
 });
 
 // 2. Extract Lab Report (strict JSON + model fallback + clear errors)
-app.post("/api/extract-lab",requireSupabaseAuth, apiRateLimiter, async (req, res) => {
+app.post("/api/extract-lab", requireSupabaseAuth, apiRateLimiter, async (req, res) => {
   try {
     const { base64Data, mimeType } = req.body || {};
     if (!base64Data) {
@@ -424,7 +477,7 @@ For "flag", use "High", "Low", "Normal", or "" if not shown on the report.
 });
 
 // 3. Chronic-Care & GP Doctor Safety Analysis
-app.post("/api/analyze",requireSupabaseAuth, apiRateLimiter, async (req, res) => {
+app.post("/api/analyze", requireSupabaseAuth, apiRateLimiter, async (req, res) => {
   try {
     const { patient, meds, events, labs, newItem, historyNotes } = req.body || {};
 
@@ -435,7 +488,9 @@ app.post("/api/analyze",requireSupabaseAuth, apiRateLimiter, async (req, res) =>
     const prompt = `
 You are a clinical medication-safety support assistant designed specifically for patients on chronic medications visiting a general practitioner (GP) who does not know their full specialist history.
 
-Patient Profile: ${JSON.stringify(patient || {}, null, 2)}
+Patient Profile:
+${formatPatientForPrompt(patient)}
+
 Current Chronic Medications & Supplements: ${JSON.stringify(meds || [], null, 2)}
 Symptom / New Disease Timeline (with onset dates): ${JSON.stringify(events || [], null, 2)}
 Lab Results (with dates/flags): ${JSON.stringify(labs || [], null, 2)}
@@ -461,8 +516,9 @@ Include a brief disclaimer that this is educational decision support only and ne
     res.status(500).json({ error: `Safety analysis error: ${err?.message || "Check server logs."}` });
   }
 });
+
 // 4. Simple Malayalam / Arabic Family Summary for Elderly Parents
-app.post("/api/translate-summary",requireSupabaseAuth, apiRateLimiter, async (req, res) => {
+app.post("/api/translate-summary", requireSupabaseAuth, apiRateLimiter, async (req, res) => {
   try {
     const { reportText, language } = req.body || {};
     if (!reportText || !String(reportText).trim()) {
@@ -519,8 +575,9 @@ ${String(reportText).slice(0, 12000)}
     });
   }
 });
+
 // 5. Scan Medicine Box / Vitamin Bottle Label (Front + optional Back ingredients photo)
-app.post("/api/scan-medicine-box",requireSupabaseAuth, apiRateLimiter, async (req, res) => {
+app.post("/api/scan-medicine-box", requireSupabaseAuth, apiRateLimiter, async (req, res) => {
   try {
     const { images, base64Data, mimeType } = req.body || {};
     const rawList = Array.isArray(images) && images.length
@@ -603,8 +660,9 @@ Rules:
     });
   }
 });
+
 // 6. Personalized Chronic-Care Monitoring, Lifestyle & Nutrient Discussion Guide
-app.post("/api/care-plan",requireSupabaseAuth, apiRateLimiter, async (req, res) => {
+app.post("/api/care-plan", requireSupabaseAuth, apiRateLimiter, async (req, res) => {
   try {
     const { patient, meds, labs, events, historyNotes, language } = req.body || {};
     const activeMeds = Array.isArray(meds)
@@ -635,7 +693,9 @@ You are a cautious clinical decision-support educator helping a patient on chron
 
 ${langInstruction}
 
-Patient Profile (check allergies carefully): ${JSON.stringify(patient || {}, null, 2)}
+Patient Profile (check allergies carefully):
+${formatPatientForPrompt(patient)}
+
 Active Medications & Supplements: ${JSON.stringify(activeMeds, null, 2)}
 Lab Results (flags/dates): ${JSON.stringify(labs || [], null, 2)}
 Symptoms / New Conditions: ${JSON.stringify(events || [], null, 2)}
@@ -731,13 +791,14 @@ For "urgency" use ONLY "Routine", "Prompt", or "Urgent".
     });
   }
 });
+
 // Free RxNorm Drug Search API (No API key required)
 app.get("/api/drug-search", async (req, res) => {
   const q = String(req.query.q || "").trim();
   if (q.length < 3) return res.json({ results: [] });
 
   try {
-    const url = `https://rxnav.nlm.nih.gov/REST/drugs.json?name=${encodeURIComponent(q)}`;
+    const url = `[https://rxnav.nlm.nih.gov/REST/drugs.json?name=$](https://rxnav.nlm.nih.gov/REST/drugs.json?name=$){encodeURIComponent(q)}`;
     const response = await fetch(url);
     if (!response.ok) return res.json({ results: [] });
 
@@ -769,6 +830,7 @@ app.get("/api/drug-search", async (req, res) => {
     res.json({ results: [] });
   }
 });
+
 app.get("/api/check-email", async (req, res) => {
   const email = String(req.query.email || "").trim().toLowerCase();
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -787,6 +849,7 @@ app.get("/api/check-email", async (req, res) => {
     res.json({ valid: false, reason: `The domain "@${domain}" does not exist. Please check for typos.` });
   }
 });
+
 app.listen(port, () => {
   console.log(`Server running on port ${port}`);
 });
