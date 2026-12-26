@@ -1237,7 +1237,7 @@
         <div>
           <h1>MEDIQEN</h1>
           <p>Chronic Care &amp; GP Safety Record</p>
-        </div>
+        </div>document.getElementById("manualBtn").addEventListener("click", showApp);
       </div>
       <div class="header-actions no-print">
         <span id="userEmailBadge" class="user-pill"></span>
@@ -3810,7 +3810,10 @@ document.getElementById("medMealTiming").value = "";
       clearAppStateOnLogout();
     });
 
-    document.getElementById("manualBtn").addEventListener("click", showApp);
+    document.getElementById("manualBtn").addEventListener("click", () => {
+  showApp();
+  if (window.MEDIQENSwitchTab) window.MEDIQENSwitchTab("profile");
+});
     switchModeBtn.addEventListener("click", showEntry);
     ["patientName", "ageOrDob", "doctorName", "allergies", "historyNotes"].forEach((id) => document.getElementById(id).addEventListener("change", saveProfile));
 document.getElementById("allergies").addEventListener("input", () => {
