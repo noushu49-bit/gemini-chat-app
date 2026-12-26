@@ -1237,10 +1237,7 @@
         <div>
           <h1>MEDIQEN</h1>
           <p>Chronic Care &amp; GP Safety Record</p>
-        </div>document.getElementById("manualBtn").addEventListener("click", () => {
-  showApp();
-  if (window.MEDIQENSwitchTab) window.MEDIQENSwitchTab("profile");
-});
+        </div>
       </div>
       <div class="header-actions no-print">
         <span id="userEmailBadge" class="user-pill"></span>
@@ -3244,9 +3241,6 @@ checkAllergyMatches(withTag, profiles, addAlert);
       const isStopped = document.getElementById("medStatus").value === "Stopped";
       document.getElementById("medStoppedWrap").style.display = isStopped ? "block" : "none";
       if (!isStopped) document.getElementById("medStopped").value = "";
-document.getElementById("medMealTiming").value = "";
-      document.getElementById("medRefillDate").value = "";
-      setSelectedScheduleSlots("");
       updatePreviewAlertsFor(
         document.getElementById("medName"),
         document.getElementById("medPreviewAlerts"),
@@ -3267,6 +3261,9 @@ document.getElementById("medMealTiming").value = "";
       document.getElementById("medStart").value = "";
       document.getElementById("medStatus").value = "Active";
       document.getElementById("medStopped").value = "";
+      document.getElementById("medMealTiming").value = "";
+      document.getElementById("medRefillDate").value = "";
+      setSelectedScheduleSlots("");
       syncStoppedDateField();
       document.getElementById("addMedBtn").textContent = "+ Add Item";
       document.getElementById("cancelMedEditBtn").style.display = "none";
@@ -3285,7 +3282,7 @@ document.getElementById("medMealTiming").value = "";
       document.getElementById("cancelLabEditBtn").style.display = "none";
     }
 
-    window.editMed = (id) => window.editMed = (id) => {
+    window.editMed = (id) => {
       const m = meds.find((x) => String(x.id) === String(id));
       if (!m) return;
       editingMedId = m.id;
