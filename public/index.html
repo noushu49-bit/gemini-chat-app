@@ -5094,19 +5094,27 @@ document.getElementById("allergies").addEventListener("input", () => {
 
       let lastLoadedUserId = null;
 
-      sb.auth.onAuthStateChange(async (_event, session) => {
+      sb.auth.onAuthStateChange(async (event, session) => {
         currentUser = session?.user || null;
-        if (currentUser) {
-          userEmailBadge.textContent = currentUser.email;
-          // User aadyamaayi login cheyyumpol maathram data load cheythu Entry screen kaanikkuka
-          if (lastLoadedUserId !== currentUser.id) {
-            lastLoadedUserId = currentUser.id;
-            await loadUserData();
-            showEntry();
-          }
-        } else {
+
+        if (event === "SIGNED_OUT" || !currentUser) {
           lastLoadedUserId = null;
           showAuth();
+          return;
+        }
+
+        userEmailBadge.textContent = currentUser.email;
+
+        if (event === "TOKEN_REFRESHED") {
+          return;
+        }
+
+        if (lastLoadedUserId !== currentUser.id) {
+          lastLoadedUserId = currentUser.id;
+          await loadUserData();
+          if (appScreen.style.display !== "grid") {
+            showEntry();
+          }
         }
       });
     })();
