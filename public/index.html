@@ -1237,7 +1237,10 @@
         <div>
           <h1>MEDIQEN</h1>
           <p>Chronic Care &amp; GP Safety Record</p>
-        </div>document.getElementById("manualBtn").addEventListener("click", showApp);
+        </div>document.getElementById("manualBtn").addEventListener("click", () => {
+  showApp();
+  if (window.MEDIQENSwitchTab) window.MEDIQENSwitchTab("profile");
+});
       </div>
       <div class="header-actions no-print">
         <span id="userEmailBadge" class="user-pill"></span>
@@ -1328,12 +1331,12 @@
   <main id="appScreen" class="container" style="display:none;">
     <nav class="app-tabs no-print" id="appTabs" aria-label="MEDIQEN sections">
       <button type="button" class="app-tab active" data-tab="overview">Overview</button>
+      <button type="button" class="app-tab" data-tab="profile">Profile &amp; Share</button>
       <button type="button" class="app-tab" data-tab="medicines">Medicines</button>
       <button type="button" class="app-tab" data-tab="labs">Labs</button>
+      <button type="button" class="app-tab" data-tab="care">Care Guide</button>
       <button type="button" class="app-tab" data-tab="symptoms">Symptoms</button>
       <button type="button" class="app-tab" data-tab="gp">GP Check</button>
-      <button type="button" class="app-tab" data-tab="care">Care Guide</button>
-      <button type="button" class="app-tab" data-tab="profile">Profile &amp; Share</button>
     </nav>
 
     <section class="card no-print" id="overviewQuickActions" style="padding:18px 20px;">
