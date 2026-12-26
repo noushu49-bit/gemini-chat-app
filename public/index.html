@@ -1401,6 +1401,47 @@
         <div><label for="doctorName">Primary Specialist</label><input id="doctorName" placeholder="e.g., Dr. Tariq Al Hashimi" /></div>
         <div><label for="allergies">Known Allergies</label><input id="allergies" placeholder="e.g., NKDA or Penicillin" /></div>
       </div>
+      <div style="font-size:0.76rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.04em;margin:4px 0 10px;">
+        Basic Details (Optional)
+      </div>
+      <div class="grid">
+        <div>
+          <label for="patientSex">Sex</label>
+          <select id="patientSex">
+            <option value="">Prefer not to say / Blank</option>
+            <option value="Male">Male</option>
+            <option value="Female">Female</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+        <div>
+          <label for="patientHeight">Height (cm)</label>
+          <input id="patientHeight" type="number" min="30" max="250" step="0.1" placeholder="e.g., 172" />
+        </div>
+        <div>
+          <label for="patientWeight">Weight (kg)</label>
+          <input id="patientWeight" type="number" min="1" max="350" step="0.1" placeholder="e.g., 78" />
+        </div>
+        <div>
+          <label for="bloodGroup">Blood Group</label>
+          <select id="bloodGroup">
+            <option value="">Not specified</option>
+            <option value="A+">A+</option>
+            <option value="A-">A-</option>
+            <option value="B+">B+</option>
+            <option value="B-">B-</option>
+            <option value="AB+">AB+</option>
+            <option value="AB-">AB-</option>
+            <option value="O+">O+</option>
+            <option value="O-">O-</option>
+          </select>
+        </div>
+        <div>
+          <label for="emergencyContact">Emergency Contact</label>
+          <input id="emergencyContact" placeholder="e.g., Name &amp; phone" />
+        </div>
+      </div>
+      <div id="profileBmiHint" class="salt-hint"></div>
       <div id="profileStatus" class="status no-print"></div>
     </section>
 
@@ -3060,6 +3101,12 @@ checkAllergyMatches(withTag, profiles, addAlert);
       document.getElementById("ageOrDob").value = p.age_or_dob || "";
       document.getElementById("doctorName").value = p.doctor_name || "";
       document.getElementById("allergies").value = p.allergies || "";
+      document.getElementById("patientSex").value = p.sex || "";
+      document.getElementById("patientHeight").value = p.height_cm ?? "";
+      document.getElementById("patientWeight").value = p.weight_kg ?? "";
+      document.getElementById("bloodGroup").value = p.blood_group || "";
+      document.getElementById("emergencyContact").value = p.emergency_contact || "";
+      updateBmiHint();
       document.getElementById("historyNotes").value = p.history_notes || "";
 
       meds = mRes.data || [];
@@ -3089,12 +3136,26 @@ checkAllergyMatches(withTag, profiles, addAlert);
 
     async function saveProfile() {
       if (!currentUser) return { error: { message: "Not logged in" } };
+     const toNumOrNull = (id) => {
+        const val = parseFloat(document.getElementById(id)?.value);
+        return Number.isFinite(val) && val > 0 ? val : null;
+      };
       const payload = {
         id: currentUser.id,
         patient_name: document.getElementById("patientName").value.trim(),
         age_or_dob: document.getElementById("ageOrDob").value.trim(),
         doctor_name: document.getElementById("doctorName").value.trim(),
         allergies: document.getElementById("allergies").value.trim(),
+        sex: document.getElementById("patientSex")?.value || "",
+        heightCm: document.getElementById("patientHeight")?.value.trim() || "",
+        weightKg: document.getElementById("patientWeight")?.value.trim() || "",
+        bloodGroup: document.getElementById("bloodGroup")?.value || "",
+        emergencyContact: document.getElementById("emergencyContact")?.value.trim() || "",
+        sex: document.getElementById("patientSex")?.value || null,
+        height_cm: toNumOrNull("patientHeight"),
+        weight_kg: toNumOrNull("patientWeight"),
+        blood_group: document.getElementById("bloodGroup")?.value || null,
+        emergency_contact: document.getElementById("emergencyContact")?.value.trim() || null,
         history_notes: document.getElementById("historyNotes").value.trim(),
         updated_at: new Date().toISOString(),
       };
@@ -3822,7 +3883,25 @@ checkAllergyMatches(withTag, profiles, addAlert);
   if (window.MEDIQENSwitchTab) window.MEDIQENSwitchTab("profile");
 });
     switchModeBtn.addEventListener("click", showEntry);
-    ["patientName", "ageOrDob", "doctorName", "allergies", "historyNotes"].forEach((id) => document.getElementById(id).addEventListener("change", saveProfile));
+    function updateBmiHint() {
+      const hint = document.getElementById("profileBmiHint");
+      if (!hint) return;
+      const h = parseFloat(document.getElementById("patientHeight")?.value);
+      const w = parseFloat(document.getElementById("patientWeight")?.value);
+      if (Number.isFinite(h) && h > 0 && Number.isFinite(w) && w > 0) {
+        const bmi = w / ((h / 100) * (h / 100));
+        hint.textContent = `BMI: ${bmi.toFixed(1)} kg/m² (auto-calculated)`;
+      } else {
+        hint.textContent = "";
+      }
+    }
+
+    ["patientName", "ageOrDob", "doctorName", "allergies", "patientSex", "patientHeight", "patientWeight", "bloodGroup", "emergencyContact", "historyNotes"].forEach((id) => {
+      document.getElementById(id)?.addEventListener("change", saveProfile);
+    });
+    ["patientHeight", "patientWeight"].forEach((id) => {
+      document.getElementById(id)?.addEventListener("input", updateBmiHint);
+    });
 document.getElementById("allergies").addEventListener("input", () => {
       renderSafetyAlerts();
       updatePreviewAlertsFor(
@@ -3843,6 +3922,11 @@ document.getElementById("allergies").addEventListener("input", () => {
         ageOrDob: document.getElementById("ageOrDob").value.trim(),
         doctorName: document.getElementById("doctorName").value.trim(),
         allergies: document.getElementById("allergies").value.trim(),
+        sex: document.getElementById("patientSex")?.value || "",
+        heightCm: document.getElementById("patientHeight")?.value.trim() || "",
+        weightKg: document.getElementById("patientWeight")?.value.trim() || "",
+        bloodGroup: document.getElementById("bloodGroup")?.value || "",
+        emergencyContact: document.getElementById("emergencyContact")?.value.trim() || "",
       };
       const newItem = document.getElementById("newItem").value.trim();
       const historyNotes = document.getElementById("historyNotes").value.trim();
@@ -5079,6 +5163,11 @@ document.getElementById("allergies").addEventListener("input", () => {
         ageOrDob: document.getElementById("ageOrDob").value.trim(),
         doctorName: document.getElementById("doctorName").value.trim(),
         allergies: document.getElementById("allergies").value.trim(),
+        sex: document.getElementById("patientSex")?.value || "",
+        heightCm: document.getElementById("patientHeight")?.value.trim() || "",
+        weightKg: document.getElementById("patientWeight")?.value.trim() || "",
+        bloodGroup: document.getElementById("bloodGroup")?.value || "",
+        emergencyContact: document.getElementById("emergencyContact")?.value.trim() || "",
       };
       const historyNotes = document.getElementById("historyNotes").value.trim();
 
