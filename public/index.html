@@ -3199,7 +3199,7 @@ checkAllergyMatches(withTag, profiles, addAlert);
           const schedHtml = schedParts.length ? schedParts.join("") : "-";
           const toggleLabel = active ? "Stop" : "Restart";
           const toggleCls = active ? "mini-btn mini-stop" : "mini-btn";
-          return `<tr class="${rowCls}"><td><strong>${escHtml(m.name)}</strong></td><td>${escHtml(m.dose || "-")}</td><td>${escHtml(m.freq || "-")}</td><td>${schedHtml}</td><td><span class="${typeBadgeClass(m.type)}">${escHtml(m.type || "Prescription")}</span></td><td>${escHtml(m.start_date || "-")}</td><td>${statusHtml}</td><td class="no-print"><div class="row-actions"><button type="button" class="mini-btn" onclick="editMed('${escHtml(m.id)}')">Edit</button><button type="button" class="${toggleCls}" onclick="toggleMedStatus('${escHtml(m.id)}')">${toggleLabel}</button><button type="button" class="danger" onclick="deleteRow('medications','${escHtml(m.id)}')">Remove</button></div></td></tr>`;
+          return `<tr class="${rowCls}"><td><strong>${escHtml(m.name)}</strong>${m.doctor_name ? `<div style="font-size:0.74rem;color:var(--primary-dark);">Dr: ${escHtml(m.doctor_name)}</div>` : ""}</td><td>${escHtml(m.dose || "-")}</td><td>${escHtml(m.freq || "-")}</td><td>${schedHtml}</td><td><span class="${typeBadgeClass(m.type)}">${escHtml(m.type || "Prescription")}</span></td><td>${escHtml(m.start_date || "-")}</td><td>${statusHtml}</td><td class="no-print"><div class="row-actions"><button type="button" class="mini-btn" onclick="editMed('${escHtml(m.id)}')">Edit</button><button type="button" class="${toggleCls}" onclick="toggleMedStatus('${escHtml(m.id)}')">${toggleLabel}</button><button type="button" class="danger" onclick="deleteRow('medications','${escHtml(m.id)}')">Remove</button></div></td></tr>`;
         })
         .join("");
     }
@@ -3267,6 +3267,7 @@ checkAllergyMatches(withTag, profiles, addAlert);
       document.getElementById("medStopped").value = "";
       document.getElementById("medMealTiming").value = "";
       document.getElementById("medRefillDate").value = "";
+      if (document.getElementById("medDoctor")) document.getElementById("medDoctor").value = "";
       setSelectedScheduleSlots("");
       syncStoppedDateField();
       document.getElementById("addMedBtn").textContent = "+ Add Item";
@@ -3309,6 +3310,7 @@ checkAllergyMatches(withTag, profiles, addAlert);
       setVal("medStopped", m.stopped_date || "");
       setVal("medMealTiming", m.meal_timing || "");
       setVal("medRefillDate", m.refill_date || "");
+      setVal("medDoctor", m.doctor_name || "");
 
       if (typeof setSelectedScheduleSlots === "function") {
         setSelectedScheduleSlots(m.schedule_times || "");
@@ -3553,6 +3555,7 @@ checkAllergyMatches(withTag, profiles, addAlert);
         schedule_times: getSelectedScheduleSlots().join(", "),
         meal_timing: document.getElementById("medMealTiming").value,
         refill_date: normalizeDate(document.getElementById("medRefillDate").value),
+        doctor_name: document.getElementById("medDoctor")?.value.trim() || "",
       };
       const { error } = editingMedId !== null
         ? await sb.from("medications").update(payload).eq("id", editingMedId)
