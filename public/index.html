@@ -5092,13 +5092,20 @@ document.getElementById("allergies").addEventListener("input", () => {
       doctorShareEnabled = Boolean(cfg.doctorShareEnabled);
       sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
 
+      let lastLoadedUserId = null;
+
       sb.auth.onAuthStateChange(async (_event, session) => {
         currentUser = session?.user || null;
         if (currentUser) {
           userEmailBadge.textContent = currentUser.email;
-          await loadUserData();
-          showEntry();
+          // User aadyamaayi login cheyyumpol maathram data load cheythu Entry screen kaanikkuka
+          if (lastLoadedUserId !== currentUser.id) {
+            lastLoadedUserId = currentUser.id;
+            await loadUserData();
+            showEntry();
+          }
         } else {
+          lastLoadedUserId = null;
           showAuth();
         }
       });
