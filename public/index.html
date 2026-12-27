@@ -5323,5 +5323,48 @@ document.getElementById("allergies").addEventListener("input", () => {
       }, 0));
     })();
   </script>
+  <script>
+// Drug–food alerts add-on: paste just above </body>
+(() => {
+  if (typeof evaluateSafetyAlerts !== "function" || typeof extractMedTags !== "function") return;
+
+  const RULES = [
+    [/\bwarfarin\b/, "warn", "Food: Warfarin + Vitamin K Foods", "Keep intake of spinach, moringa leaves, cabbage and other leafy greens steady. Sudden changes can affect how well warfarin thins your blood (INR)."],
+    [/\bsimvastatin\b/, "warn", "Food: Simvastatin + Grapefruit", "Avoid grapefruit and grapefruit juice; they raise the risk of muscle damage."],
+    [/\bfelodipine\b|\bnifedipine\b/, "warn", "Food: BP Medicine + Grapefruit", "Avoid grapefruit juice; it can lower blood pressure too much."],
+    [/\bciprofloxacin\b|\btetracycline\b|\bdoxycycline\b/, "warn", "Food: Antibiotic + Milk / Curd", "Avoid taking this dose with milk, curd or calcium-fortified drinks (usually keep a gap of about 2 hours). Ask your pharmacist for exact timing."],
+    [/\bmetronidazole\b/, "warn", "Food: Metronidazole + Alcohol", "Avoid alcohol during treatment and for 48–72 hours after the last dose (including alcohol-based mouthwash/syrups)."],
+    [/\balprazolam\b|\bclonazepam\b|\bzolpidem\b/, "warn", "Food: Sedative + Alcohol", "Avoid alcohol: risk of dangerous drowsiness and slowed breathing."],
+    [/\bgliclazide\b|\bglimepiride\b|\bglibenclamide\b|\binsulin\b/, "warn", "Food: Low Sugar Risk (Meals & Alcohol)", "Do not skip meals. Alcohol can cause delayed low blood sugar."],
+
+    [/\blevothyroxine\b/, "info", "Food / Timing: Levothyroxine", "Take with plain water on an empty stomach, 30–60 minutes before breakfast. Coffee, milk and soy can reduce absorption."],
+    [/\balendronic\b|\balendronate\b/, "info", "Food / Timing: Alendronate", "Take with plain water only, at least 30 minutes before food or other medicines, and stay upright."],
+    [/\btelmisartan\b|\blosartan\b|\bvalsartan\b|\bolmesartan\b|\birbesartan\b|\bcandesartan\b|\bramipril\b|\blisinopril\b|\bperindopril\b|\benalapril\b|\bspironolactone\b/, "info", "Food: Potassium Caution", "Avoid potassium-based salt substitutes. Ask your doctor before drinking large amounts of tender coconut water, especially with kidney disease."],
+    [/\batorvastatin\b/, "info", "Food: Atorvastatin + Grapefruit", "Avoid large amounts of grapefruit juice."],
+    [/\bmetformin\b/, "info", "Food: Metformin + Alcohol", "Avoid heavy drinking; it raises the risk of a rare acid build-up (lactic acidosis)."],
+    [/\biron\b|\bferrous\b/, "info", "Food / Timing: Iron + Tea / Coffee / Milk", "Tea, coffee and milk reduce iron absorption. Try to keep a gap of 1–2 hours."],
+    [/\brivaroxaban\b/, "info", "Food / Timing: Rivaroxaban", "If taking 15 mg or 20 mg tablets, take with food. The 2.5 mg and 10 mg doses can be taken with or without food."]
+  ];
+
+  const original = evaluateSafetyAlerts;
+  evaluateSafetyAlerts = function (items, labsList = [], onlyPending = false) {
+    const alerts = original(items, labsList, onlyPending);
+    const profiles = (items || []).map((m) => extractMedTags(m)).filter((p) => p.name);
+    for (const [re, severity, title, detail] of RULES) {
+      const hits = profiles.filter((p) => re.test(p.text));
+      if (!hits.length || (onlyPending && !hits.some((p) => p.isPending))) continue;
+      alerts.push({
+        severity,
+        category: "Food Interaction",
+        title,
+        itemNames: [...new Set(hits.map((p) => p.name))],
+        detail,
+      });
+    }
+    const rank = { high: 0, warn: 1, info: 2 };
+    return alerts.sort((a, b) => (rank[a.severity] ?? 3) - (rank[b.severity] ?? 3));
+  };
+})();
+</script>
 </body>
 </html>
