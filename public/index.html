@@ -1233,6 +1233,9 @@
         grid-column: 2;
       }
     } 
+  #printProfile { display: none; }
+    @media print { #printProfile { display: block !important; } }
+    @media (max-width: 480px) { .grid > [style*="span 2"] { grid-column: 1 / -1 !important; } }
   </style>
 </head>
 <body>
@@ -1396,7 +1399,7 @@
       <div id="liveAlertsList" class="alerts-stack"></div>
     </section>
 
-    <section class="card">
+    <section class="card no-print">
       <div class="card-header">
         <div class="card-title-wrap">
           <div class="sec-icon">P</div>
@@ -1680,7 +1683,7 @@
       </div>
     </section>
 
-    <section class="card">
+    <section class="card no-print">
       <div class="card-header">
         <div class="card-title-wrap">
           <div class="sec-icon">4</div>
@@ -2134,7 +2137,29 @@ let editingMedId = null;
     const userEmailBadge = document.getElementById("userEmailBadge");
     const resultBox = document.getElementById("result");
 
-    function escHtml(str) {
+    function onClick(id, fn) {
+      const b = document.getElementById(id);
+      if (!b) return;
+      b.addEventListener("click", async () => {
+        if (b.disabled) return;
+        b.disabled = true; b.classList.add("btn-loading");
+        try { await fn(); } finally { b.disabled = false; b.classList.remove("btn-loading"); }
+      });
+    }
+    function localToday() {
+      const d = new Date();
+      d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+      return d.toISOString().slice(0, 10);
+    }
+    document.getElementById("authPassword").addEventListener("keydown", (e) => { if (e.key === "Enter") document.getElementById("loginBtn").click(); });
+    // Printed GP summary needs patient details (form cards are hidden in print)
+    window.addEventListener("beforeprint", () => {
+      let box = document.getElementById("printProfile");
+      if (!box) { box = document.createElement("section"); box.id = "printProfile"; box.className = "card"; document.getElementById("appScreen").prepend(box); }
+      box.innerHTML = "<h2>Patient Summary</h2>" + [["patientName","Name"],["ageOrDob","Age/DOB"],["patientSex","Sex"],["patientHeight","Height (cm)"],["patientWeight","Weight (kg)"],["bloodGroup","Blood group"],["allergies","Allergies"],["doctorName","Specialist"],["emergencyContact","Emergency contact"],["historyNotes","Notes"],["newItem","Proposed new item"]]
+        .map(([id, label]) => `<div><strong>${label}:</strong> ${escHtml(document.getElementById(id)?.value || "-")}</div>`).join("");
+    });
+      function escHtml(str) {
       return String(str ?? "")
         .replace(/&/g, "&amp;")
         .replace(/</g, "&lt;")
@@ -2169,15 +2194,17 @@ let editingMedId = null;
       if (!lower) return null;
       const exact = MEDICINE_BRANDS.find((b) => b.brand.toLowerCase() === lower);
       if (exact) return exact;
-      // Match longest brand stem prefix (min 5 chars) so extracted names like "Glucophage 500" or "Panadol Cold & Flu" map cleanly
-      const candidates = MEDICINE_BRANDS.filter((b) => {
-        const stem = b.brand.toLowerCase().split("(")[0].trim();
-        const shortStem = stem.split(/\s+\d/)[0].trim();
-        if (stem.length >= 4 && lower.includes(stem)) return true;
-        if (shortStem.length >= 5 && lower.includes(shortStem)) return true;
-        return false;
-      }).sort((a, b) => b.brand.length - a.brand.length);
-      return candidates[0] || null;
+      const skip = ["night","all in one","advance","double action","cold & sinus","energy","retard","joint","women's","syrup","cream","ointment","one","day"];
+      let best = null, len = 0;
+      for (const b of MEDICINE_BRANDS) {
+        for (const part of b.brand.toLowerCase().replace(/\(.*?\)/g, "").split(" / ")) {
+          const a = part.trim().replace(/\s+\d[\d.,\/]*(\s*(mg|mcg|g|iu|k))?$/, "");
+          if (a.length < 3 || /^\d/.test(a) || skip.includes(a) || a.length <= len) continue;
+          const safe = a.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+          if (new RegExp(`(^|[^a-z0-9])${safe}($|[^a-z0-9])`).test(lower)) { best = b; len = a.length; }
+        }
+      }
+      return best;
     }
 
     function extractMedTags(item) {
@@ -2188,6 +2215,7 @@ let editingMedId = null;
       const tags = new Set();
 
       const has = (re) => re.test(text);
+      if (has(/\b(amlodipine|norvasc|amlong|stamlo|twynsta|exforge|coveram|telma-am)\b/)) tags.add("amlodipine");
 
       // Pain / Fever / NSAIDs
       if (has(/\bparacetamol\b|\bacetaminophen\b|\bpanadol\b|\badol\b|\bfevadol\b|\bfludrex\b|\bmaxigesic\b|\bzerodol-p\b|\bcombiflam\b|\bdolo\b/)) {
@@ -2333,7 +2361,7 @@ let editingMedId = null;
       if (has(/\bmultivitamins?\b|\bcentrum\b|\bwellman\b|\bwellwoman\b|\bpregnacare\b|\bmenopace\b|\bpharmaton\b|\bsupradyn\b|\ba to z\b|\bdaily vits\b/)) {
         tags.add("multivitamin");
       }
-      if (has(/\bcalcium\b|\bcaltrate\b|\bosteocare\b|\bcentrum women\b/)) {
+      if (/\bcalcium\b|\bcaltrate\b|\bosteocare\b|\bcentrum women\b/.test(text.replace(/statin calcium/g, "statin"))) {
         tags.add("calcium");
       }
       if (has(/\biron\b|\bferrous\b|\bferoglobin\b|\bfloradix\b|\bcentrum women\b|\bwellwoman\b|\bpregnacare\b/)) {
@@ -2401,6 +2429,7 @@ function parseAllergyTerms() {
       const ignoreWords = /^(nkda|nka|none|nil|na|n\/a|-|no\s+known.*|no\s+allerg.*|no\s+drug\s+allerg.*|nothing)$/i;
       return raw
         .split(/[,;\n]+|\s+\band\b\s+/i)
+      .map((s) => s.replace(/\b(allergic|allergy)(\s+to)?\b/gi, ""))
         .map((s) => s.trim())
         .filter((s) => s.length >= 2 && !ignoreWords.test(s) && !/^(no|not allergic|negative)\b/i.test(s));
     }
@@ -2439,7 +2468,7 @@ function parseAllergyTerms() {
           ],
         },
         {
-          match: /paracetamol|acetaminophen|panadol|adol|fevadol|tylenol/i,
+          match: /paracetamol|acetaminophen|panadol|\badol\b|fevadol|tylenol/i,
           checks: [
             { tag: "paracetamol", key: "allergy-para", sev: "high", title: "Allergy Alert: Paracetamol (Acetaminophen)", detail: "Matches the Paracetamol allergy in Patient Profile (check cold/flu combos like Fludrex too)." },
           ],
@@ -2699,7 +2728,7 @@ checkAllergyMatches(withTag, profiles, addAlert);
       const biotins = withTag("biotin");
       const kelps = withTag("iodine_kelp");
       const decongestants = withTag("decongestant");
-      const bpCardiac = [...withTag("beta_blocker"), ...withTag("raas"), ...withTag("diuretic")];
+      const bpCardiac = [...withTag("beta_blocker"), ...withTag("raas"), ...withTag("diuretic"), ...withTag("amlodipine")];
       const sedatingAntihist = withTag("sedating_antihistamine");
       const opioids = withTag("opioid");
 
@@ -2869,6 +2898,9 @@ checkAllergyMatches(withTag, profiles, addAlert);
         );
       }
 
+      const latest = new Map();
+      [...labsList].sort((a, b) => String(a.report_date || a.created_at || "").localeCompare(String(b.report_date || b.created_at || ""))).forEach((l) => latest.set(String(l.test).toLowerCase(), l));
+      labsList = [...latest.values()];
       // --- 3. Lab Flag Cross-Checks (only when rendering full record alerts) ---
       if (!onlyIncludePending && Array.isArray(labsList) && labsList.length) {
         const highCreat = labsList.some((l) => /creatinine/i.test(l.test) && l.flag === "High");
@@ -2927,6 +2959,10 @@ checkAllergyMatches(withTag, profiles, addAlert);
         }
       }
 
+      for (const [t, n] of [["amlodipine","Amlodipine"],["sglt2","SGLT2 Inhibitor"],["sulfonylurea","Sulfonylurea"],["beta_blocker","Beta-Blocker"],["levothyroxine","Levothyroxine"],["dpp4","DPP-4 Inhibitor"]]) {
+        if (t === "dpp4" && withTag("sitagliptin").length >= 2) continue;
+        checkDuplicate(t, "dup-" + t, "high", "Duplicate " + n, "Two or more items look like the same drug or class. Confirm with a doctor or pharmacist.");
+      }
       const rank = { high: 0, warn: 1, info: 2 };
       alerts.sort((a, b) => rank[a.severity] - rank[b.severity]);
       return alerts;
@@ -3104,6 +3140,8 @@ checkAllergyMatches(withTag, profiles, addAlert);
         sb.from("share_links").select("*").order("created_at", { ascending: false }),
       ]);
 
+      const failed = [pRes, mRes, lRes, eRes, sRes].find((r) => r.error);
+      if (failed) return alert("Could not load your record. Please refresh. " + failed.error.message);
       const p = pRes.data || {};
       document.getElementById("patientName").value = p.patient_name || "";
       document.getElementById("ageOrDob").value = p.age_or_dob || "";
@@ -3206,11 +3244,12 @@ checkAllergyMatches(withTag, profiles, addAlert);
     };
 
     window.revokeShareLink = async (token) => {
-      await sb.from("share_links").update({ is_active: false }).eq("token", token);
+      const { error } = await sb.from("share_links").update({ is_active: false }).eq("token", token);
+      if (error) return alert("Link NOT revoked: " + error.message);
       await loadUserData();
     };
 
-    document.getElementById("createShareBtn").addEventListener("click", async () => {
+    onClick("createShareBtn", async () => {
       const status = document.getElementById("shareStatus");
       if (!doctorShareEnabled) {
         status.textContent = "Set SUPABASE_SERVICE_ROLE_KEY in Render Environment to enable doctor links.";
@@ -3342,6 +3381,7 @@ checkAllergyMatches(withTag, profiles, addAlert);
       document.getElementById("labValue").value = "";
       document.getElementById("labUnit").value = "";
       document.getElementById("labFlag").value = "";
+      delete document.getElementById("labFlag").dataset.auto;
       document.getElementById("labDate").value = "";
       document.getElementById("addLabBtn").textContent = "+ Add Lab Result";
       document.getElementById("cancelLabEditBtn").style.display = "none";
@@ -3393,7 +3433,7 @@ checkAllergyMatches(withTag, profiles, addAlert);
       if (!m) return;
       const goingStopped = isMedActive(m);
       const updates = goingStopped
-        ? { status: "Stopped", stopped_date: new Date().toISOString().slice(0, 10) }
+        ? { status: "Stopped", stopped_date: localToday() }
         : { status: "Active", stopped_date: null };
       const { error } = await sb.from("medications").update(updates).eq("id", id);
       if (error) return alert(`Could not update status: ${error.message}`);
@@ -3405,6 +3445,7 @@ checkAllergyMatches(withTag, profiles, addAlert);
       const l = labs.find((x) => String(x.id) === String(id));
       if (!l) return;
       editingLabId = l.id;
+      delete document.getElementById("labFlag").dataset.auto;
       document.getElementById("labTest").value = l.test || "";
       document.getElementById("labValue").value = l.value || "";
       document.getElementById("labUnit").value = l.unit || "";
@@ -3417,9 +3458,11 @@ checkAllergyMatches(withTag, profiles, addAlert);
     };
 
     window.deleteRow = async (table, id) => {
+      if (!confirm("Delete this entry permanently?")) return;
       if (table === "medications" && editingMedId !== null && String(editingMedId) === String(id)) resetMedForm();
       if (table === "lab_results" && editingLabId !== null && String(editingLabId) === String(id)) resetLabForm();
-      await sb.from(table).delete().eq("id", id);
+      const { error } = await sb.from(table).delete().eq("id", id);
+      if (error) return alert("Could not delete: " + error.message);
       await loadUserData();
     };
 
@@ -3596,13 +3639,13 @@ checkAllergyMatches(withTag, profiles, addAlert);
     document.getElementById("cancelLabEditBtn").addEventListener("click", resetLabForm);
 
     // Add or Edit rows in Supabase
-    document.getElementById("addMedBtn").addEventListener("click", async () => {
+    onClick("addMedBtn", async () => {
       const name = medNameInput.value.trim();
       if (!name) return alert("Please enter a medicine, vitamin, or supplement name.");
       const status = document.getElementById("medStatus").value;
       const stoppedDate =
         status === "Stopped"
-          ? normalizeDate(document.getElementById("medStopped").value) || new Date().toISOString().slice(0, 10)
+          ? normalizeDate(document.getElementById("medStopped").value) || localToday()
           : null;
       const payload = {
         name,
@@ -3625,7 +3668,7 @@ checkAllergyMatches(withTag, profiles, addAlert);
       await loadUserData();
     });
 
-    document.getElementById("addLabBtn").addEventListener("click", async () => {
+    onClick("addLabBtn", async () => {
       const test = document.getElementById("labTest").value.trim();
       const value = document.getElementById("labValue").value.trim();
       if (!test || !value) return alert("Please enter test name and value.");
@@ -3644,7 +3687,7 @@ checkAllergyMatches(withTag, profiles, addAlert);
       await loadUserData();
     });
 
-    document.getElementById("addEventBtn").addEventListener("click", async () => {
+    onClick("addEventBtn", async () => {
       const name = document.getElementById("eventName").value.trim();
       if (!name) return alert("Please enter a symptom or disease name.");
       const { error } = await sb.from("health_events").insert({
@@ -3663,7 +3706,7 @@ checkAllergyMatches(withTag, profiles, addAlert);
     });
 
     // Prescription Upload -> Fill inputs + Save to Supabase
-    document.getElementById("extractRxBtn").addEventListener("click", async () => {
+    onClick("extractRxBtn", async () => {
       const file = document.getElementById("rxFile").files[0];
       if (!file) return alert("Please select a prescription file.");
       const status = document.getElementById("rxStatus");
@@ -3680,10 +3723,7 @@ checkAllergyMatches(withTag, profiles, addAlert);
         const res = await authFetch("/api/extract-prescription", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            base64Data: await fileToBase64(file),
-            mimeType: file.type,
-          }),
+          body: JSON.stringify(await resizeImageToPayload(file, 2000, 0.85)),
         });
         const data = await res.json();
         if (!res.ok) {
@@ -3696,7 +3736,12 @@ checkAllergyMatches(withTag, profiles, addAlert);
         if (ex.patientName) document.getElementById("patientName").value = ex.patientName;
         if (ex.ageOrDob) document.getElementById("ageOrDob").value = ex.ageOrDob;
         if (ex.doctorName) document.getElementById("doctorName").value = ex.doctorName;
-        if (ex.allergies) document.getElementById("allergies").value = ex.allergies;
+        const al = document.getElementById("allergies");
+        const extra = String(ex.allergies || "").trim();
+        const none = /^(nkda|nil|none|no )/i;
+        if (extra && !al.value.trim()) al.value = extra;
+        else if (extra && !none.test(extra) && !al.value.toLowerCase().includes(extra.toLowerCase()))
+          al.value = none.test(al.value) ? extra : `${al.value}, ${extra}`;
         if (ex.diagnosisOrNotes) {
           const el = document.getElementById("historyNotes");
           el.value = el.value ? `${el.value}\n${ex.diagnosisOrNotes}` : ex.diagnosisOrNotes;
@@ -3711,14 +3756,16 @@ checkAllergyMatches(withTag, profiles, addAlert);
         }
 
         let insertedCount = 0;
-        if (Array.isArray(ex.medications) && ex.medications.length) {
-          const rows = ex.medications.map((m) => ({
+        const found = (Array.isArray(ex.medications) ? ex.medications : []).filter((m) => m && m.name && !meds.some((x) => isMedActive(x) && x.name.toLowerCase() === String(m.name).trim().toLowerCase()));
+        if (found.length && confirm("Check against your prescription, then press OK to save:\n" + found.map((m) => `• ${m.name} ${m.dose || ""} ${m.freq || ""}`).join("\n"))) {
+          const rows = found.map((m) => ({
             user_id: currentUser.id,
             name: String(m.name).trim(),
             dose: String(m.dose || "").trim(),
             freq: String(m.freq || "").trim(),
             type: String(m.type || "Prescription").trim(),
             start_date: normalizeDate(m.start),
+      status: "Active",
           }));
           const { data: inserted, error: medErr } = await sb.from("medications").insert(rows).select();
           if (medErr) {
@@ -3735,7 +3782,7 @@ checkAllergyMatches(withTag, profiles, addAlert);
         document.getElementById("profileStatus").textContent =
           insertedCount > 0
             ? `Prescription read & saved (${insertedCount} item(s)). Please verify details.`
-            : "Prescription read & profile updated (no medicine rows detected; add manually if needed).";
+            : "Prescription read & profile updated (no new medicines saved).";
         status.textContent = "";
       } catch (err) {
         console.error("Rx upload error:", err);
@@ -3745,7 +3792,7 @@ checkAllergyMatches(withTag, profiles, addAlert);
     });
 
     // Lab Upload -> Save to Supabase
-    document.getElementById("extractLabBtn").addEventListener("click", async () => {
+    onClick("extractLabBtn", async () => {
       const file = document.getElementById("labFile").files[0];
       if (!file) return alert("Please select a lab report file.");
       const status = document.getElementById("labStatus");
@@ -3762,10 +3809,7 @@ checkAllergyMatches(withTag, profiles, addAlert);
         const res = await authFetch("/api/extract-lab", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            base64Data: await fileToBase64(file),
-            mimeType: file.type,
-          }),
+          body: JSON.stringify(await resizeImageToPayload(file, 2000, 0.85)),
         });
         const data = await res.json();
         if (!res.ok) {
@@ -3814,7 +3858,7 @@ checkAllergyMatches(withTag, profiles, addAlert);
       const { error } = await sb.auth.signInWithPassword({ email, password });
       status.textContent = error ? error.message : "";
     });
-    document.getElementById("signupBtn").addEventListener("click", async () => {
+    onClick("signupBtn", async () => {
       const status = document.getElementById("authStatus");
       if (!sb) { status.textContent = "App is still loading. Please refresh the page."; return; }
       const email = document.getElementById("authEmail").value.trim();
@@ -3852,7 +3896,7 @@ checkAllergyMatches(withTag, profiles, addAlert);
       const { data, error } = await sb.auth.signUp({ email, password });
       if (error) { status.textContent = error.message; return; }
       if (data.session) { status.textContent = ""; return; }
-      status.textContent = "Account created! Now click Log In.";
+      status.textContent = "Account created! Confirm your email if asked, then Log In.";
     });
     // ---- Clear Previous User's Data on Logout ----
     function clearAppStateOnLogout() {
@@ -3903,7 +3947,7 @@ checkAllergyMatches(withTag, profiles, addAlert);
 
     logoutBtn.addEventListener("click", async () => {
       if (sb) await sb.auth.signOut();
-      clearAppStateOnLogout();
+      location.reload();
     });
 
     document.getElementById("manualBtn").addEventListener("click", () => {
@@ -3943,7 +3987,7 @@ document.getElementById("allergies").addEventListener("input", () => {
         null
       );
     });
-    document.getElementById("analyzeBtn").addEventListener("click", async () => {
+    onClick("analyzeBtn", async () => {
       await saveProfile();
       const patient = {
         patientName: document.getElementById("patientName").value.trim(),
@@ -3972,9 +4016,10 @@ document.getElementById("allergies").addEventListener("input", () => {
           "\n\n----------------------------------------\n\n"
         : "";
 
+      lastEnglishReport = ""; summaryCache = { ml: "", ar: "" }; showSummaryLangView("en");
       resultBox.textContent = `${instantHeader}Running chronic-care & GP safety check...`;
       try {
-        const res = await authFetch("/api/analyze", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ patient, meds, events, labs, newItem, historyNotes }) });
+        const res = await authFetch("/api/analyze", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ patient, meds: activeMeds, events, labs, newItem, historyNotes }) });
         const data = await res.json();
         const combinedReport = `${instantHeader}${data.result || data.error || "Unable to generate report."}`;
         resultBox.textContent = combinedReport;
@@ -4038,7 +4083,7 @@ document.getElementById("allergies").addEventListener("input", () => {
       labs.forEach((l, idx) => {
         const num = parseLabNumber(l.value);
         if (num === null || !l.test) return;
-        const key = l.test.trim().toLowerCase();
+        const key = l.test.trim().toLowerCase() + "|" + (l.unit || "").trim().toLowerCase();
         const dateKey = l.report_date || (l.created_at ? String(l.created_at).slice(0, 10) : "");
         if (!groups.has(key)) {
           groups.set(key, { label: l.test.trim(), unit: l.unit || "", points: [] });
@@ -4075,7 +4120,7 @@ document.getElementById("allergies").addEventListener("input", () => {
       }
 
       selectEl.innerHTML = entries
-        .map((e) => `<option value="${escHtml(e.key)}" ${e.key === selectedTrendKey ? "selected" : ""}>${escHtml(e.label)} (${e.points.length})</option>`)
+        .map((e) => `<option value="${escHtml(e.key)}" ${e.key === selectedTrendKey ? "selected" : ""}>${escHtml(e.label)} ${escHtml(e.unit)} (${e.points.length})</option>`)
         .join("");
 
       // Quick preset chips
@@ -4398,46 +4443,23 @@ document.getElementById("allergies").addEventListener("input", () => {
       { name: "Stool Calprotectin", unit: "µg/g", category: "Stool / GI", aliases: "stool calprotectin ibd gi" },
     ];
 // Standard approximate adult reference ranges (always editable by user)
-    const LAB_REF_RANGES = [
-      { re: /hba1c/i, low: 4.0, high: 5.6 },
-      { re: /fasting blood sugar|\bfbs\b|serum glucose/i, low: 70, high: 99 },
-      { re: /tsh/i, low: 0.4, high: 4.5 },
-      { re: /free t4|ft4/i, low: 0.8, high: 1.8 },
-      { re: /vitamin d|25-oh/i, low: 30, high: 100 },
-      { re: /vitamin b12/i, low: 200, high: 900 },
-      { re: /creatinine/i, low: 0.6, high: 1.3 },
-      { re: /egfr/i, low: 60, high: 999 },
-      { re: /potassium/i, low: 3.5, high: 5.1 },
-      { re: /sodium/i, low: 135, high: 145 },
-      { re: /hemoglobin|\bhb\b/i, low: 12.0, high: 17.0 },
-      { re: /ferritin/i, low: 15, high: 150 },
-      { re: /serum iron|\biron\b/i, low: 50, high: 170 },
-      { re: /uric acid/i, low: 2.5, high: 7.0 },
-      { re: /total cholesterol/i, low: 0, high: 200 },
-      { re: /ldl/i, low: 0, high: 100 },
-      { re: /triglycerides/i, low: 0, high: 150 },
-      { re: /\balt\b|\bsgpt\b/i, low: 0, high: 40 },
-    { re: /\bast\b|\bsgot\b/i, low: 0, high: 40 },
-    ];
+    const LAB_REF = {"hba1c":[4,5.6],"fasting blood sugar (fbs)":[70,99],"tsh":[0.4,4.5],"free t4 (ft4)":[0.8,1.8],"vitamin d (25-oh)":[30,100],"vitamin b12":[200,900],"creatinine (serum)":[0.6,1.3],"egfr":[60,999],"potassium (k+)":[3.5,5.1],"sodium (na+)":[135,145],"hemoglobin (hb)":[12,17],"ferritin":[15,150],"serum iron":[50,170],"uric acid":[2.5,7],"total cholesterol":[0,200],"ldl cholesterol":[0,100],"triglycerides":[0,150],"alt (sgpt)":[0,40],"ast (sgot)":[0,40]};
 
     function autoSuggestLabFlag() {
-      const testName = document.getElementById("labTest")?.value.trim() || "";
-      const rawVal = document.getElementById("labValue")?.value.trim() || "";
+      const get = (id) => document.getElementById(id).value.trim();
       const flagEl = document.getElementById("labFlag");
-      if (!flagEl) return;
-    if (!rawVal) { flagEl.value = ""; return; }
-    if (!testName) return;
-
-      const num = parseFloat(rawVal.replace(/,/g, ""));
-      if (Number.isNaN(num)) return;
-
-      const match = LAB_REF_RANGES.find((r) => r.re.test(testName));
-      if (!match) return;
-
-      if (num < match.low) flagEl.value = "Low";
-      else if (num > match.high) flagEl.value = "High";
-      else flagEl.value = "Normal";
+      if (flagEl.dataset.auto) { flagEl.value = ""; delete flagEl.dataset.auto; }
+      const name = get("labTest").toLowerCase();
+      const raw = get("labValue").replace(/,/g, "");
+      const preset = LAB_TESTS.find((t) => t.name.toLowerCase() === name);
+      if (!preset || !LAB_REF[name] || !/^\d+(\.\d+)?$/.test(raw)) return;
+      if (get("labUnit").toLowerCase() !== preset.unit.toLowerCase()) return;
+      const [low, high] = LAB_REF[name];
+      flagEl.value = +raw < low ? "Low" : +raw > high ? "High" : "Normal";
+      flagEl.dataset.auto = "1";
     }
+    document.getElementById("labUnit").addEventListener("input", autoSuggestLabFlag);
+    document.getElementById("labFlag").addEventListener("change", (e) => delete e.target.dataset.auto);
 
     document.getElementById("labValue")?.addEventListener("input", autoSuggestLabFlag);
     document.getElementById("labTest")?.addEventListener("input", autoSuggestLabFlag);
@@ -4581,7 +4603,8 @@ document.getElementById("allergies").addEventListener("input", () => {
           canvas.width = w;
           canvas.height = h;
           const ctx = canvas.getContext("2d");
-          ctx.drawImage(img, 0, 0, w, h);
+          ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(img, 0, 0, w, h);
           const dataUrl = canvas.toDataURL("image/jpeg", quality);
           resolve({ base64Data: dataUrl.split(",")[1], mimeType: "image/jpeg" });
         };
@@ -4606,7 +4629,7 @@ document.getElementById("allergies").addEventListener("input", () => {
       card.innerHTML = "";
     });
 
-    document.getElementById("scanBoxBtn")?.addEventListener("click", async () => {
+    onClick("scanBoxBtn", async () => {
       const frontFile = document.getElementById("boxFrontFile").files[0];
       const backFile = document.getElementById("boxBackFile").files[0];
       const statusEl = document.getElementById("boxScanStatus");
@@ -5183,7 +5206,7 @@ document.getElementById("allergies").addEventListener("input", () => {
       out.innerHTML = `${summaryHtml}<div class="care-grid">${testsCard}${symptomsCard}${lifeCard}${suppCard}${rulesCard}</div>${discHtml}`;
     }
 
-    document.getElementById("generateCareBtn")?.addEventListener("click", async () => {
+    onClick("generateCareBtn", async () => {
       const statusEl = document.getElementById("careStatus");
       const outEl = document.getElementById("careAiOutput");
       const lang = document.getElementById("careLangSelect")?.value || "en";
@@ -5209,7 +5232,7 @@ document.getElementById("allergies").addEventListener("input", () => {
         const res = await authFetch("/api/care-plan", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ patient, meds, labs, events, historyNotes, language: lang }),
+          body: JSON.stringify({ patient, meds: meds.filter(isMedActive), labs, events, historyNotes, language: lang }),
         });
         const data = await res.json();
         if (!res.ok || !data.plan) {
@@ -5273,10 +5296,11 @@ document.getElementById("allergies").addEventListener("input", () => {
 
       let lastLoadedUserId = null;
 
-      sb.auth.onAuthStateChange(async (event, session) => {
+      sb.auth.onAuthStateChange((event, session) => setTimeout(async () => {
         currentUser = session?.user || null;
 
-        if (event === "SIGNED_OUT" || !currentUser) {
+        if (event === "SIGNED_OUT" && lastLoadedUserId) return location.reload();
+      if (event === "SIGNED_OUT" || !currentUser) {
           lastLoadedUserId = null;
           clearAppStateOnLogout();
           showAuth();
@@ -5296,7 +5320,7 @@ document.getElementById("allergies").addEventListener("input", () => {
             showEntry();
           }
         }
-      });
+      }, 0));
     })();
   </script>
 </body>
