@@ -1147,6 +1147,7 @@
 /* ---- Clinic-Grade Print / Save PDF ---- */
 @media print {
   @page { margin: 12mm; size: A4; }
+  #appScreen { display: block !important; grid-template-columns: 1fr !important; max-width: none !important; }
   body {
     background: #ffffff !important;
     color: #0f172a !important;
@@ -1155,9 +1156,17 @@
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
-  header, nav, .tabs, .tab-bar, button, .btn, input, select, textarea,
+ header, nav, .tabs, .tab-bar, button, .btn, input[type="file"],
   form, .upload-box, .auth-bar, .no-print, #toast, .share-controls {
     display: none !important;
+  }
+  input, select, textarea {
+    border: none !important;
+    background: transparent !important;
+    padding: 2px 0 !important;
+    box-shadow: none !important;
+    appearance: none;
+  }
   }
   .card, section, .panel {
     box-shadow: none !important;
@@ -1194,9 +1203,9 @@
       /* Left Sidebar (#appTabs) — Vertical list */
       #appScreen > #appTabs {
         grid-column: 1;
-        grid-row: 1 / span 10;
-        position: sticky;
-        top: 20px;
+        grid-row: 1 / span 20;
+      position: sticky;
+      top: 84px;
         display: flex !important;
         flex-direction: column !important;
         flex-wrap: nowrap !important;
@@ -1491,8 +1500,8 @@
         <div id="boxScanStatus" class="status" style="margin-top:4px;"></div>
         <div id="boxScanResult" class="scan-result-card"></div>
       </div>
-      <div class="grid no-print">
-        <div class="autocomplete-wrap" style="grid-column: span 2 / auto;">
+      <div class="grid no-print"> 
+        <div class="autocomplete-wrap">
           <label for="medName">Medicine, Vitamin or Supplement (Dubai/UAE brands or active ingredient)</label>
           <input id="medName" autocomplete="off" placeholder="e.g., Glucophage, Centrum, Wellman, Sunshine Omega-3, QuestD, Panadol..." />
           <div id="brandSuggestions" class="suggestions" style="display:none;"></div>
@@ -3146,11 +3155,6 @@ checkAllergyMatches(withTag, profiles, addAlert);
         age_or_dob: document.getElementById("ageOrDob").value.trim(),
         doctor_name: document.getElementById("doctorName").value.trim(),
         allergies: document.getElementById("allergies").value.trim(),
-        sex: document.getElementById("patientSex")?.value || "",
-        heightCm: document.getElementById("patientHeight")?.value.trim() || "",
-        weightKg: document.getElementById("patientWeight")?.value.trim() || "",
-        bloodGroup: document.getElementById("bloodGroup")?.value || "",
-        emergencyContact: document.getElementById("emergencyContact")?.value.trim() || "",
         sex: document.getElementById("patientSex")?.value || null,
         height_cm: toNumOrNull("patientHeight"),
         weight_kg: toNumOrNull("patientWeight"),
@@ -3206,10 +3210,6 @@ checkAllergyMatches(withTag, profiles, addAlert);
       await sb.from("share_links").update({ is_active: false }).eq("token", token);
       await loadUserData();
     };
-
-    document.getElementById("statAlertsCard").addEventListener("click", () => {
-      document.getElementById("liveAlertsSection").scrollIntoView({ behavior: "smooth", block: "start" });
-    });
 
     document.getElementById("createShareBtn").addEventListener("click", async () => {
       const status = document.getElementById("shareStatus");
@@ -3857,21 +3857,50 @@ checkAllergyMatches(withTag, profiles, addAlert);
     });
     // ---- Clear Previous User's Data on Logout ----
     function clearAppStateOnLogout() {
-      localStorage.removeItem("MEDIQEN_state");
-      sessionStorage.clear();
+   localStorage.removeItem("MEDIQEN_state");
+   sessionStorage.clear();
 
-      [
-        "analysisResult", "safetyReport", "translatedSummary",
-        "carePlanOutput", "carePlanContainer", "medList", "labList", "eventList"
-      ].forEach((id) => {
-        const el = document.getElementById(id);
-        if (el) el.innerHTML = "";
-      });
+   meds = [];
+   labs = [];
+   events = [];
+   shareLinks = [];
+   selectedTrendKey = "";
+   lastEnglishReport = "";
+   summaryCache = { ml: "", ar: "" };
 
-      document.querySelectorAll("input:not([type='email']):not([type='password']), textarea").forEach((el) => {
-        el.value = "";
-      });
-    }
+   resetMedForm();
+   resetLabForm();
+   renderMeds();
+   renderDailySchedule();
+   renderLabs();
+   renderLabTrendChart();
+   renderEvents();
+   renderShareLinks();
+   updateStats();
+   renderSafetyAlerts();
+   if (typeof renderCareInstantChecklist === "function") renderCareInstantChecklist();
+   showSummaryLangView("en");
+
+   resultBox.textContent = 'Add your medications, vitamins/supplements, lab results, or new symptoms above and click "Run Safety Check".';
+   const clearText = (id) => { const el = document.getElementById(id); if (el) el.textContent = ""; };
+   const clearHtml = (id) => { const el = document.getElementById(id); if (el) el.innerHTML = ""; };
+
+   ["familySummaryBox", "careAiOutput", "newItemPreviewAlerts", "boxScanResult"].forEach(clearHtml);
+   ["familySummaryStatus", "careStatus", "profileStatus", "shareStatus", "rxStatus", "labStatus", "boxScanStatus", "profileBmiHint", "newItemSaltHint"].forEach(clearText);
+
+   document.querySelectorAll("input:not([type='email']):not([type='password']), textarea").forEach((el) => {
+     if (el.type === "checkbox") el.checked = false;
+     else el.value = "";
+   });
+   ["patientSex", "bloodGroup", "medMealTiming", "labFlag"].forEach((id) => {
+     const el = document.getElementById(id);
+     if (el) el.value = "";
+   });
+   if (document.getElementById("eventType")) document.getElementById("eventType").value = "Symptom";
+   if (document.getElementById("eventSeverity")) document.getElementById("eventSeverity").value = "Mild";
+   if (document.getElementById("careLangSelect")) document.getElementById("careLangSelect").value = "en";
+   updateBmiHint();
+ }
 
     logoutBtn.addEventListener("click", async () => {
       if (sb) await sb.auth.signOut();
@@ -4372,7 +4401,7 @@ document.getElementById("allergies").addEventListener("input", () => {
 // Standard approximate adult reference ranges (always editable by user)
     const LAB_REF_RANGES = [
       { re: /hba1c/i, low: 4.0, high: 5.6 },
-      { re: /fasting blood sugar|fbs|glucose/i, low: 70, high: 99 },
+      { re: /fasting blood sugar|\bfbs\b|serum glucose/i, low: 70, high: 99 },
       { re: /tsh/i, low: 0.4, high: 4.5 },
       { re: /free t4|ft4/i, low: 0.8, high: 1.8 },
       { re: /vitamin d|25-oh/i, low: 30, high: 100 },
@@ -4388,15 +4417,17 @@ document.getElementById("allergies").addEventListener("input", () => {
       { re: /total cholesterol/i, low: 0, high: 200 },
       { re: /ldl/i, low: 0, high: 100 },
       { re: /triglycerides/i, low: 0, high: 150 },
-      { re: /alt|sgpt/i, low: 0, high: 40 },
-      { re: /ast|sgot/i, low: 0, high: 40 },
+      { re: /\balt\b|\bsgpt\b/i, low: 0, high: 40 },
+    { re: /\bast\b|\bsgot\b/i, low: 0, high: 40 },
     ];
 
     function autoSuggestLabFlag() {
       const testName = document.getElementById("labTest")?.value.trim() || "";
       const rawVal = document.getElementById("labValue")?.value.trim() || "";
       const flagEl = document.getElementById("labFlag");
-      if (!testName || !rawVal || !flagEl) return;
+      if (!flagEl) return;
+    if (!rawVal) { flagEl.value = ""; return; }
+    if (!testName) return;
 
       const num = parseFloat(rawVal.replace(/,/g, ""));
       if (Number.isNaN(num)) return;
@@ -4462,6 +4493,7 @@ document.getElementById("allergies").addEventListener("input", () => {
             : `${item.category}`;
         }
         hideBox();
+        autoSuggestLabFlag();
         if (valueEl) valueEl.focus();
       }
 
@@ -5228,9 +5260,17 @@ document.getElementById("allergies").addEventListener("input", () => {
         document.getElementById("authStatus").textContent = "Supabase library failed to load. Check internet connection or script URL.";
         return;
       }
-      const cfg = await (await fetch("/api/config")).json();
-      doctorShareEnabled = Boolean(cfg.doctorShareEnabled);
-      sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
+      let cfg;
+    try {
+      const cfgRes = await fetch("/api/config");
+      if (!cfgRes.ok) throw new Error("Server config failed");
+      cfg = await cfgRes.json();
+    } catch {
+      document.getElementById("authStatus").textContent = "Could not connect to server. Please refresh in a few seconds.";
+      return;
+    }
+    doctorShareEnabled = Boolean(cfg.doctorShareEnabled);
+    sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
 
       let lastLoadedUserId = null;
 
@@ -5239,6 +5279,7 @@ document.getElementById("allergies").addEventListener("input", () => {
 
         if (event === "SIGNED_OUT" || !currentUser) {
           lastLoadedUserId = null;
+          clearAppStateOnLogout();
           showAuth();
           return;
         }
