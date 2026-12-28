@@ -1236,6 +1236,19 @@
   #printProfile { display: none; }
     @media print { #printProfile { display: block !important; } }
     @media (max-width: 480px) { .grid > [style*="span 2"] { grid-column: 1 / -1 !important; } }
+    .chip-group { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+    .check-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border: 1px solid var(--border-strong); border-radius: 999px; font-size: 0.8rem; font-weight: 600; background: #fff; cursor: pointer; margin: 0; }
+    .check-chip input { width: auto; margin: 0; }
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.72); z-index: 100; display: none; align-items: center; justify-content: center; padding: 16px; }
+    .modal-card { background: #fff; border-radius: 18px; max-width: 520px; width: 100%; padding: 24px; box-shadow: 0 24px 60px rgba(15, 23, 42, 0.25); display: grid; gap: 14px; }
+    .modal-check { display: flex; align-items: flex-start; gap: 10px; font-size: 0.86rem; font-weight: 500; cursor: pointer; margin: 0; }
+    .modal-check input { width: auto; margin-top: 3px; flex-shrink: 0; }
+    .danger-zone { border: 1.5px solid var(--danger-border); background: var(--danger-soft); }
+    .qr-preview { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; margin-top: 12px; }
+    .qr-preview img { width: 190px; height: 190px; border: 1px solid var(--border); border-radius: 12px; background: #fff; padding: 6px; }
+    .link-btn { background: none; border: none; color: var(--primary-dark); font-size: 0.82rem; font-weight: 600; padding: 4px 0; box-shadow: none; text-decoration: underline; cursor: pointer; }
+    .link-btn:hover { filter: none; box-shadow: none; }
+    @media print { .modal-backdrop { display: none !important; } }
   </style>
 </head>
 <body>
@@ -1288,6 +1301,9 @@
         <div class="actions" style="margin-top:4px;">
           <button id="loginBtn" style="flex:1;">Log In</button>
           <button id="signupBtn" class="secondary" style="flex:1;">Create Account</button>
+        </div>
+        <div style="margin-top:8px;text-align:right;">
+          <button type="button" id="forgotPwBtn" class="link-btn">Forgot password?</button>
         </div>
         <div id="authStatus" class="status"></div>
       </div>
@@ -1453,6 +1469,28 @@
         </div>
       </div>
       <div id="profileBmiHint" class="salt-hint"></div>
+      <div style="font-size:0.76rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.04em;margin:14px 0 8px;">
+        Health Conditions &amp; Special Status (for stronger alerts)
+      </div>
+      <div class="chip-group" id="conditionChips">
+        <label class="check-chip"><input type="checkbox" value="Kidney Disease (CKD)" /><span>Kidney Disease (CKD)</span></label>
+        <label class="check-chip"><input type="checkbox" value="Liver Disease" /><span>Liver Disease</span></label>
+        <label class="check-chip"><input type="checkbox" value="Heart Failure" /><span>Heart Failure</span></label>
+        <label class="check-chip"><input type="checkbox" value="Asthma" /><span>Asthma</span></label>
+        <label class="check-chip"><input type="checkbox" value="Stomach Ulcer / GI Bleed" /><span>Stomach Ulcer / GI Bleed</span></label>
+        <label class="check-chip"><input type="checkbox" value="Diabetes" /><span>Diabetes</span></label>
+        <label class="check-chip"><input type="checkbox" value="High BP" /><span>High BP</span></label>
+      </div>
+      <div class="grid" style="margin-bottom:8px;">
+        <div>
+          <label for="otherConditions">Other Conditions (optional)</label>
+          <input id="otherConditions" placeholder="e.g., Gout, Thyroid, Epilepsy" />
+        </div>
+      </div>
+      <div class="chip-group" id="reproStatusWrap">
+        <label class="check-chip"><input type="checkbox" id="isPregnant" /><span>Pregnant</span></label>
+        <label class="check-chip"><input type="checkbox" id="isBreastfeeding" /><span>Breastfeeding</span></label>
+      </div>
       <div id="profileStatus" class="status no-print"></div>
     </section>
 
@@ -1475,7 +1513,39 @@
         </table>
       </div>
     </section>
+<section class="card no-print" id="emergencyQrSection">
+      <div class="card-header">
+        <div class="card-title-wrap">
+          <div class="sec-icon alert-icon">QR</div>
+          <h2>Emergency QR Medical Card</h2>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button id="genEmergencyBtn" type="button">Generate / Regenerate QR</button>
+          <button id="revokeEmergencyBtn" type="button" class="secondary" style="display:none;">Revoke QR</button>
+        </div>
+      </div>
+      <p class="card-desc">Shows only your name, blood group, allergies, medical conditions, pregnancy status, active medicines, and emergency contact. Save the QR image on your phone lock screen or wallet. Regenerating creates a new link and disables the old QR.</p>
+      <div id="emergencyStatus" class="status"></div>
+      <div id="emergencyQrArea"></div>
+    </section>
 
+    <section class="card danger-zone no-print" id="deleteAccountSection">
+      <div class="card-header">
+        <div class="card-title-wrap">
+          <div class="sec-icon alert-icon">!</div>
+          <h2 style="color:var(--danger);">Delete Account Permanently</h2>
+        </div>
+      </div>
+      <p class="card-desc" style="color:#7f1d1d;">This permanently deletes your login, profile, medicines, lab reports, symptoms, share links, and emergency QR card. This cannot be undone.</p>
+      <div class="grid" style="max-width:420px;margin-bottom:10px;">
+        <div>
+          <label for="deleteConfirmInput">Type <strong>DELETE</strong> to enable</label>
+          <input id="deleteConfirmInput" placeholder="DELETE" autocomplete="off" />
+        </div>
+      </div>
+      <button type="button" id="deleteAccountBtn" disabled style="background:var(--danger);box-shadow:none;">Permanently Delete My Account</button>
+      <div id="deleteAccountStatus" class="status error-text"></div>
+    </section>
     <section class="card">
       <div class="card-header">
         <div class="card-title-wrap">
@@ -1753,7 +1823,36 @@
       <div id="careAiOutput" class="care-ai-wrap" dir="ltr"></div>
     </section>
   </main>
+<!-- Consent Screen Modal -->
+  <div id="consentModal" class="modal-backdrop no-print" role="dialog" aria-modal="true" aria-labelledby="consentTitle">
+    <div class="modal-card">
+      <h2 id="consentTitle" style="margin:0;color:var(--primary-deeper);">Before You Continue</h2>
+      <p style="margin:0;font-size:0.86rem;color:var(--muted);">Please review and confirm these 3 points to protect your safety and privacy:</p>
+      <label class="modal-check"><input type="checkbox" id="consentMed" /><span>I understand this app gives <strong>educational safety information only</strong>—not a medical diagnosis. I will never start, stop, or change a prescribed medicine without asking a doctor or pharmacist.</span></label>
+      <label class="modal-check"><input type="checkbox" id="consentPrivacy" /><span>I agree that uploaded prescriptions/lab reports and health details (excluding Emergency Contact) may be sent to AI services to generate safety alerts and summaries.</span></label>
+      <label class="modal-check"><input type="checkbox" id="consentAge" /><span>I am 18 or older, or an authorized parent/caregiver managing this record.</span></label>
+      <div id="consentStatus" class="status" style="margin:0;"></div>
+      <div class="actions" style="margin:0;">
+        <button type="button" id="consentAgreeBtn" disabled style="flex:1;">I Agree &amp; Continue</button>
+        <button type="button" id="consentDeclineBtn" class="secondary">Log Out</button>
+      </div>
+    </div>
+  </div>
 
+  <!-- Password Recovery Modal -->
+  <div id="recoveryModal" class="modal-backdrop no-print" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <h2 style="margin:0;color:var(--primary-deeper);">Set a New Password</h2>
+      <div>
+        <label for="newRecoveryPassword">New Password (at least 6 characters)</label>
+        <input id="newRecoveryPassword" type="password" placeholder="Enter new password" />
+      </div>
+      <div id="recoveryStatus" class="status" style="margin:0;"></div>
+      <div class="actions" style="margin:0;">
+        <button type="button" id="saveRecoveryPwBtn" style="flex:1;">Update Password</button>
+      </div>
+    </div>
+  </div>
   <script>
     // UAE / Dubai & India/Kerala Pharmacy Approved Medications, OTCs, Vitamins & Dietary Supplements
     // Note: Always verify Rx/OTC classification and exact strength on the product label or with a licensed pharmacist.
@@ -2158,6 +2257,10 @@ let editingMedId = null;
       if (!box) { box = document.createElement("section"); box.id = "printProfile"; box.className = "card"; document.getElementById("appScreen").prepend(box); }
       box.innerHTML = "<h2>Patient Summary</h2>" + [["patientName","Name"],["ageOrDob","Age/DOB"],["patientSex","Sex"],["patientHeight","Height (cm)"],["patientWeight","Weight (kg)"],["bloodGroup","Blood group"],["allergies","Allergies"],["doctorName","Specialist"],["emergencyContact","Emergency contact"],["historyNotes","Notes"],["newItem","Proposed new item"]]
         .map(([id, label]) => `<div><strong>${label}:</strong> ${escHtml(document.getElementById(id)?.value || "-")}</div>`).join("");
+      const reproLine = document.getElementById("patientSex")?.value === "Male"
+        ? ""
+        : `<div><strong>Pregnant:</strong> ${document.getElementById("isPregnant")?.checked ? "Yes" : "No"} | <strong>Breastfeeding:</strong> ${document.getElementById("isBreastfeeding")?.checked ? "Yes" : "No"}</div>`;
+      box.innerHTML += `<div><strong>Conditions:</strong> ${escHtml(getConditionsString() || "-")}</div>${reproLine}`;
     });
       function escHtml(str) {
       return String(str ?? "")
@@ -2963,6 +3066,7 @@ checkAllergyMatches(withTag, profiles, addAlert);
         if (t === "dpp4" && withTag("sitagliptin").length >= 2) continue;
         checkDuplicate(t, "dup-" + t, "high", "Duplicate " + n, "Two or more items look like the same drug or class. Confirm with a doctor or pharmacist.");
       }
+      checkConditionsAndPregnancyAlerts(withTag, profiles, oralNsaids, raasList, kSparing, bloodThinners, warfarins, doacs, decongestants, opioids, addAlert);
       const rank = { high: 0, warn: 1, info: 2 };
       alerts.sort((a, b) => rank[a.severity] - rank[b.severity]);
       return alerts;
@@ -3153,6 +3257,14 @@ checkAllergyMatches(withTag, profiles, addAlert);
       document.getElementById("bloodGroup").value = p.blood_group || "";
       document.getElementById("emergencyContact").value = p.emergency_contact || "";
       updateBmiHint();
+      setConditionsUI(p.conditions || "");
+      if (document.getElementById("isPregnant")) document.getElementById("isPregnant").checked = Boolean(p.is_pregnant);
+      if (document.getElementById("isBreastfeeding")) document.getElementById("isBreastfeeding").checked = Boolean(p.is_breastfeeding);
+      syncReproVisibility();
+      if (!p.consent_accepted_at || p.consent_version !== CONSENT_VERSION) {
+        document.getElementById("consentModal").style.display = "flex";
+      }
+      loadEmergencyCard();
       document.getElementById("historyNotes").value = p.history_notes || "";
 
       meds = mRes.data || [];
@@ -3197,6 +3309,9 @@ checkAllergyMatches(withTag, profiles, addAlert);
         weight_kg: toNumOrNull("patientWeight"),
         blood_group: document.getElementById("bloodGroup")?.value || null,
         emergency_contact: document.getElementById("emergencyContact")?.value.trim() || null,
+        conditions: getConditionsString() || null,
+        is_pregnant: Boolean(document.getElementById("isPregnant")?.checked),
+        is_breastfeeding: Boolean(document.getElementById("isBreastfeeding")?.checked),
         history_notes: document.getElementById("historyNotes").value.trim(),
         updated_at: new Date().toISOString(),
       };
@@ -3556,24 +3671,39 @@ checkAllergyMatches(withTag, profiles, addAlert);
         renderSuggestions(localMatches, q);
 
         // Local list-il 5-il kuravu results aanengil RxNorm API-il search cheyyuka
-        if (q.length >= 3 && localMatches.length < 5) {
+        if (q.length >= 2) {
           apiSearchTimer = setTimeout(async () => {
             try {
-              const res = await fetch(`/api/drug-search?q=${encodeURIComponent(q)}`);
-              if (!res.ok) return;
-              const data = await res.json();
-              if (!data.results?.length) return;
+              const catRes = await fetch(`/api/catalog-search?q=${encodeURIComponent(q)}`);
+              const catData = catRes.ok ? await catRes.json() : { results: [] };
               if (inputEl.value.trim() !== q) return;
 
-              const existingNames = new Set(localMatches.map((m) => m.brand.toLowerCase()));
-              const extras = data.results.filter((r) => !existingNames.has(r.brand.toLowerCase()));
-              if (extras.length) {
-                renderSuggestions([...localMatches, ...extras], q);
+              const merged = [...localMatches];
+              const seen = new Set(merged.map((m) => m.brand.toLowerCase()));
+              for (const r of catData.results || []) {
+                if (r.brand && !seen.has(r.brand.toLowerCase())) {
+                  seen.add(r.brand.toLowerCase());
+                  merged.push(r);
+                }
               }
+
+              if (q.length >= 3 && merged.length < 5) {
+                const rxRes = await fetch(`/api/drug-search?q=${encodeURIComponent(q)}`);
+                const rxData = rxRes.ok ? await rxRes.json() : { results: [] };
+                if (inputEl.value.trim() !== q) return;
+                for (const r of rxData.results || []) {
+                  if (r.brand && !seen.has(r.brand.toLowerCase())) {
+                    seen.add(r.brand.toLowerCase());
+                    merged.push(r);
+                  }
+                }
+              }
+
+              if (merged.length > localMatches.length) renderSuggestions(merged.slice(0, 20), q);
             } catch {
-              // Silent fail — local list continue to work
+              // Local list keeps working if network is down
             }
-          }, 350);
+          }, 280);
         }
       });
 
@@ -3968,7 +4098,7 @@ checkAllergyMatches(withTag, profiles, addAlert);
       }
     }
 
-    ["patientName", "ageOrDob", "doctorName", "allergies", "patientSex", "patientHeight", "patientWeight", "bloodGroup", "emergencyContact", "historyNotes"].forEach((id) => {
+    ["patientName", "ageOrDob", "doctorName", "allergies", "patientHeight", "patientWeight", "bloodGroup", "emergencyContact", "historyNotes"].forEach((id) => {
       document.getElementById(id)?.addEventListener("change", saveProfile);
     });
     ["patientHeight", "patientWeight"].forEach((id) => {
@@ -3998,7 +4128,9 @@ document.getElementById("allergies").addEventListener("input", () => {
         heightCm: document.getElementById("patientHeight")?.value.trim() || "",
         weightKg: document.getElementById("patientWeight")?.value.trim() || "",
         bloodGroup: document.getElementById("bloodGroup")?.value || "",
-        emergencyContact: document.getElementById("emergencyContact")?.value.trim() || "",
+        conditions: getConditionsString(),
+        isPregnant: Boolean(document.getElementById("isPregnant")?.checked),
+        isBreastfeeding: Boolean(document.getElementById("isBreastfeeding")?.checked),
       };
       const newItem = document.getElementById("newItem").value.trim();
       const historyNotes = document.getElementById("historyNotes").value.trim();
@@ -4851,6 +4983,8 @@ document.getElementById("allergies").addEventListener("input", () => {
         [secCareGuide, ["care"]],
         [secProfile, ["profile"]],
         [secShare, ["profile"]],
+        [document.getElementById("emergencyQrSection"), ["profile"]],
+        [document.getElementById("deleteAccountSection"), ["profile"]],
       ];
 
       function switchTab(tab) {
@@ -5221,7 +5355,9 @@ document.getElementById("allergies").addEventListener("input", () => {
         heightCm: document.getElementById("patientHeight")?.value.trim() || "",
         weightKg: document.getElementById("patientWeight")?.value.trim() || "",
         bloodGroup: document.getElementById("bloodGroup")?.value || "",
-        emergencyContact: document.getElementById("emergencyContact")?.value.trim() || "",
+        conditions: getConditionsString(),
+        isPregnant: Boolean(document.getElementById("isPregnant")?.checked),
+        isBreastfeeding: Boolean(document.getElementById("isBreastfeeding")?.checked),
       };
       const historyNotes = document.getElementById("historyNotes").value.trim();
 
@@ -5275,7 +5411,200 @@ document.getElementById("allergies").addEventListener("input", () => {
       return fetch(url, { ...options, headers });
     }
     document.getElementById("printBtn").addEventListener("click", () => window.print());
+// ---- Conditions, Pregnancy, Consent, Forgot Password, Delete Account & Emergency QR ----
+    const COND_PRESETS = ["Kidney Disease (CKD)", "Liver Disease", "Heart Failure", "Asthma", "Stomach Ulcer / GI Bleed", "Diabetes", "High BP"];
+    const CONSENT_VERSION = "1.0";
 
+    function getConditionsString() {
+      const checked = [...document.querySelectorAll("#conditionChips input:checked")].map((el) => el.value);
+      const other = document.getElementById("otherConditions")?.value.trim() || "";
+      return [...checked, ...(other ? [other] : [])].join(", ");
+    }
+
+    function setConditionsUI(str) {
+      const parts = String(str || "").split(",").map((s) => s.trim()).filter(Boolean);
+      const presetSet = new Set(COND_PRESETS.map((c) => c.toLowerCase()));
+      const others = [];
+      document.querySelectorAll("#conditionChips input").forEach((el) => {
+        el.checked = parts.some((p) => p.toLowerCase() === el.value.toLowerCase());
+      });
+      parts.forEach((p) => { if (!presetSet.has(p.toLowerCase())) others.push(p); });
+      const otherEl = document.getElementById("otherConditions");
+      if (otherEl) otherEl.value = others.join(", ");
+    }
+
+    function syncReproVisibility() {
+      const male = document.getElementById("patientSex")?.value === "Male";
+      const wrap = document.getElementById("reproStatusWrap");
+      if (wrap) wrap.style.display = male ? "none" : "flex";
+      if (male) {
+        if (document.getElementById("isPregnant")) document.getElementById("isPregnant").checked = false;
+        if (document.getElementById("isBreastfeeding")) document.getElementById("isBreastfeeding").checked = false;
+      }
+    }
+
+    function checkConditionsAndPregnancyAlerts(withTag, profiles, oralNsaids, raasList, kSparing, bloodThinners, warfarins, doacs, decongestants, opioids, addAlert) {
+      const condText = getConditionsString().toLowerCase();
+      const pregnant = Boolean(document.getElementById("isPregnant")?.checked);
+      const breastfeeding = Boolean(document.getElementById("isBreastfeeding")?.checked);
+
+      if (/kidney|ckd|\brenal\b/.test(condText)) {
+        if (oralNsaids.length) addAlert("cond-ckd-nsaid", "high", "Condition Alert", "Kidney Disease: Avoid Oral NSAIDs", oralNsaids, "Oral NSAIDs (ibuprofen, diclofenac, naproxen) can worsen kidney function. Ask your doctor for a safer option.");
+        if (withTag("metformin").length) addAlert("cond-ckd-met", "warn", "Condition Alert", "Kidney Disease: Review Metformin Dose", withTag("metformin"), "Metformin dosing depends on eGFR/creatinine. Confirm your dose is still right for your kidney function.");
+        if (raasList.length || kSparing.length) addAlert("cond-ckd-k", "info", "Condition Alert", "Kidney Disease: Monitor Potassium & eGFR", [...raasList, ...kSparing], "These medicines need regular kidney and potassium blood checks in kidney disease.");
+      }
+      if (/\bliver\b|cirrhosis|hepatitis/.test(condText)) {
+        const liverHits = [...withTag("paracetamol"), ...withTag("statin"), ...withTag("green_tea"), ...oralNsaids];
+        if (liverHits.length) addAlert("cond-liver", "warn", "Condition Alert", "Liver Disease: Review Dosing & Safety", liverHits, "Ask your doctor for safe max doses (especially paracetamol/NSAIDs) with liver disease.");
+      }
+      if (/heart failure/.test(condText)) {
+        const hfHits = [...oralNsaids, ...profiles.filter((p) => /\bpioglitazone\b|\bactos\b/.test(p.text))];
+        if (hfHits.length) addAlert("cond-hf", "high", "Condition Alert", "Heart Failure: Fluid Retention Risk", hfHits, "Oral NSAIDs and pioglitazone can cause fluid buildup and worsen heart failure. Consult your doctor.");
+      }
+      if (/ulcer|gi bleed/.test(condText)) {
+        const giHits = [...oralNsaids, ...bloodThinners];
+        if (giHits.length) addAlert("cond-ulcer", "high", "Condition Alert", "Ulcer / GI Bleed History: Bleeding Risk", giHits, "NSAIDs and blood thinners raise stomach bleeding risk. Check protective options with your doctor.");
+      }
+      if (/asthma/.test(condText)) {
+        if (oralNsaids.length || withTag("aspirin").length) addAlert("cond-asthma-nsaid", "warn", "Condition Alert", "Asthma: NSAID / Aspirin Caution", [...oralNsaids, ...withTag("aspirin")], "NSAIDs or aspirin can trigger wheezing in sensitive asthma patients. Ask your doctor first.");
+        if (withTag("beta_blocker").length) addAlert("cond-asthma-bb", "warn", "Condition Alert", "Asthma: Beta-Blocker Caution", withTag("beta_blocker"), "Confirm with your doctor that your beta-blocker is safe for your asthma.");
+      }
+      if (pregnant) {
+        const highPreg = [...raasList, ...withTag("statin"), ...warfarins, ...doacs, ...oralNsaids, ...withTag("fluoroquinolone"), ...withTag("tetracycline"), ...profiles.filter((p) => /\b(methotrexate|isotretinoin|valproate|valproic)\b/.test(p.text))];
+        if (highPreg.length) addAlert("cond-preg-high", "high", "Pregnancy Safety", "Pregnancy: Urgent Medicine Review Needed", highPreg, "These medicines can carry risks in pregnancy. Do not stop chronic medicines on your own—contact your doctor promptly for safer alternatives.");
+        const warnPreg = [...withTag("glp1"), ...withTag("sglt2"), ...decongestants, ...opioids, ...withTag("aspirin")];
+        if (warnPreg.length) addAlert("cond-preg-warn", "warn", "Pregnancy Safety", "Pregnancy: Confirm Safety with Doctor", warnPreg, "Verify with your doctor or OB-GYN before continuing or starting these during pregnancy.");
+      }
+      if (breastfeeding) {
+        const bfHits = [...opioids, ...decongestants, ...withTag("fluoroquinolone"), ...withTag("tetracycline"), ...withTag("sedating_antihistamine"), ...profiles.filter((p) => /\b(methotrexate|isotretinoin)\b/.test(p.text))];
+        if (bfHits.length) addAlert("cond-bf-warn", "warn", "Breastfeeding Safety", "Breastfeeding: Check Medicine Safety", bfHits, "Some of these can affect the baby or reduce milk supply (e.g., decongestants). Confirm timing/alternatives with your doctor or pharmacist.");
+      }
+    }
+
+    // Condition & Pregnancy live updates (saveProfile for patientSex is already wired above)
+    document.getElementById("patientSex")?.addEventListener("change", () => {
+      syncReproVisibility();
+      renderSafetyAlerts();
+      saveProfile();
+    });
+    document.getElementById("conditionChips")?.addEventListener("change", () => { renderSafetyAlerts(); saveProfile(); });
+    document.getElementById("otherConditions")?.addEventListener("change", () => { renderSafetyAlerts(); saveProfile(); });
+    ["isPregnant", "isBreastfeeding"].forEach((id) => {
+      document.getElementById(id)?.addEventListener("change", () => { renderSafetyAlerts(); saveProfile(); });
+    });
+
+    // Consent modal
+    const consentChecks = ["consentMed", "consentPrivacy", "consentAge"];
+    const syncConsentBtn = () => {
+      document.getElementById("consentAgreeBtn").disabled = !consentChecks.every((id) => document.getElementById(id)?.checked);
+    };
+    consentChecks.forEach((id) => document.getElementById(id)?.addEventListener("change", syncConsentBtn));
+    onClick("consentAgreeBtn", async () => {
+      const st = document.getElementById("consentStatus");
+      const { error } = await sb.from("profiles").upsert({
+        id: currentUser.id,
+        consent_accepted_at: new Date().toISOString(),
+        consent_version: CONSENT_VERSION,
+        updated_at: new Date().toISOString(),
+      });
+      if (error) { st.className = "status error-text"; st.textContent = error.message; return; }
+      document.getElementById("consentModal").style.display = "none";
+    });
+    document.getElementById("consentDeclineBtn")?.addEventListener("click", async () => {
+      if (sb) await sb.auth.signOut();
+      location.reload();
+    });
+
+    // Forgot Password & Recovery
+    document.getElementById("forgotPwBtn")?.addEventListener("click", async () => {
+      const st = document.getElementById("authStatus");
+      if (!sb) { st.textContent = "App is still loading. Please refresh the page."; return; }
+      const email = document.getElementById("authEmail").value.trim();
+      if (!email) { st.textContent = "Enter your email address above, then click Forgot password."; return; }
+      st.textContent = "Sending reset link...";
+      const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/` });
+      st.textContent = error ? error.message : "Password reset link sent! Check your email inbox/spam.";
+    });
+    onClick("saveRecoveryPwBtn", async () => {
+      const st = document.getElementById("recoveryStatus");
+      const pw = document.getElementById("newRecoveryPassword").value;
+      if (!pw || pw.length < 6) { st.textContent = "Password must be at least 6 characters."; return; }
+      const { error } = await sb.auth.updateUser({ password: pw });
+      if (error) { st.className = "status error-text"; st.textContent = error.message; return; }
+      document.getElementById("recoveryModal").style.display = "none";
+      alert("Password updated successfully!");
+      await loadUserData();
+      if (appScreen.style.display !== "grid") showEntry();
+    });
+
+    // Delete Account
+    document.getElementById("deleteConfirmInput")?.addEventListener("input", (e) => {
+      document.getElementById("deleteAccountBtn").disabled = e.target.value.trim() !== "DELETE";
+    });
+    onClick("deleteAccountBtn", async () => {
+      if (!confirm("Permanently delete your account and ALL medical data? This cannot be undone.")) return;
+      const st = document.getElementById("deleteAccountStatus");
+      st.textContent = "Deleting account...";
+      const res = await authFetch("/api/account", { method: "DELETE", body: JSON.stringify({ confirm: "DELETE" }) });
+      const data = await res.json();
+      if (!res.ok) { st.textContent = data.error || "Could not delete account."; return; }
+      await sb.auth.signOut();
+      location.reload();
+    });
+
+    // Emergency QR Card
+    function renderEmergencyCardUI(card) {
+      const area = document.getElementById("emergencyQrArea");
+      const revBtn = document.getElementById("revokeEmergencyBtn");
+      if (!area) return;
+      if (!card) {
+        area.innerHTML = `<div style="font-size:0.86rem;color:var(--muted);">No active emergency QR card yet. Click <strong>Generate / Regenerate QR</strong> above.</div>`;
+        if (revBtn) revBtn.style.display = "none";
+        return;
+      }
+      if (revBtn) revBtn.style.display = "inline-block";
+      area.innerHTML = `
+        <div class="qr-preview">
+          <img src="${card.qrDataUrl}" alt="Emergency QR code" />
+          <div style="display:grid;gap:8px;max-width:420px;">
+            <div class="share-url">${escHtml(card.url)}</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <a href="${escHtml(card.url)}" target="_blank" rel="noopener" class="secondary" style="padding:8px 12px;border-radius:9px;border:1px solid var(--border-strong);text-decoration:none;font-size:0.84rem;font-weight:600;color:var(--primary-deeper);background:#fff;">Preview Card</a>
+              <a href="${card.qrDataUrl}" download="emergency-medical-qr.png" class="secondary" style="padding:8px 12px;border-radius:9px;border:1px solid var(--border-strong);text-decoration:none;font-size:0.84rem;font-weight:600;color:var(--primary-deeper);background:#fff;">Download QR PNG</a>
+            </div>
+            <div style="font-size:0.78rem;color:var(--muted);">Last updated: ${escHtml(new Date(card.updated_at).toLocaleString())}</div>
+          </div>
+        </div>`;
+    }
+    async function loadEmergencyCard() {
+      const st = document.getElementById("emergencyStatus");
+      if (!doctorShareEnabled) {
+        if (st) st.textContent = "Set SUPABASE_SERVICE_ROLE_KEY in Render to enable Emergency QR cards.";
+        return;
+      }
+      const res = await authFetch("/api/emergency-card");
+      if (!res.ok) return;
+      const data = await res.json();
+      renderEmergencyCardUI(data.card);
+    }
+    onClick("genEmergencyBtn", async () => {
+      const st = document.getElementById("emergencyStatus");
+      if (document.getElementById("emergencyQrArea").querySelector("img") && !confirm("Regenerate QR? Your old printed/saved QR code will stop working immediately.")) return;
+      st.textContent = "Generating emergency QR...";
+      const res = await authFetch("/api/emergency-card", { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) { st.className = "status error-text"; st.textContent = data.error || "Could not create QR."; return; }
+      renderEmergencyCardUI(data.card);
+      st.className = "status";
+      st.textContent = "Emergency QR card ready! Download the PNG or preview the page.";
+    });
+    onClick("revokeEmergencyBtn", async () => {
+      if (!confirm("Revoke this Emergency QR code? Anyone scanning it will no longer see your info.")) return;
+      const res = await authFetch("/api/emergency-card", { method: "DELETE" });
+      if (!res.ok) return alert("Could not revoke QR.");
+      renderEmergencyCardUI(null);
+      document.getElementById("emergencyStatus").textContent = "QR code revoked.";
+    });
     // Initialize Supabase from backend config
     (async () => {
       if (!window.supabase || !window.supabase.createClient) {
@@ -5307,12 +5636,16 @@ document.getElementById("allergies").addEventListener("input", () => {
           return;
         }
 
-        userEmailBadge.textContent = currentUser.email;
+    userEmailBadge.textContent = currentUser.email;
+
+        if (event === "PASSWORD_RECOVERY") {
+          document.getElementById("recoveryModal").style.display = "flex";
+          return;
+        }
 
         if (event === "TOKEN_REFRESHED") {
           return;
         }
-
         if (lastLoadedUserId !== currentUser.id) {
           lastLoadedUserId = currentUser.id;
           await loadUserData();
@@ -5365,6 +5698,6 @@ document.getElementById("allergies").addEventListener("input", () => {
     return alerts.sort((a, b) => (rank[a.severity] ?? 3) - (rank[b.severity] ?? 3));
   };
 })();
-</script>
+</script> 
 </body>
 </html>

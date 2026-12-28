@@ -4,6 +4,7 @@ import { fileURLToPath } from "url";
 import { createClient } from "@supabase/supabase-js";
 import { GoogleGenAI } from "@google/genai";
 import dns from "dns/promises";
+import QRCode from "qrcode";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -32,7 +33,19 @@ const supabaseAdmin = supabaseServiceKey
       auth: { autoRefreshToken: false, persistSession: false },
     })
   : null;
+const supabaseAnon = createClient(supabaseUrl, supabaseAnonKey, {
+  auth: { autoRefreshToken: false, persistSession: false },
+});
 
+function getBaseUrl(req) {
+  const proto = String(req.headers["x-forwarded-proto"] || req.protocol || "https").split(",")[0].trim();
+  return `${proto}://${req.get("host")}`;
+}
+
+function extractTelHref(contact) {
+  const m = String(contact || "").match(/\+?\d[\d\s\-()]{6,}\d/);
+  return m ? m[0].replace(/[\s\-()]/g, "") : "";
+}
 const MODEL_CHAIN = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.6-flash"];
 
 async function generateWithFallback(contents, config = undefined) {
@@ -182,6 +195,12 @@ function formatPatientForPrompt(p = {}) {
   if (bmi) lines.push(`BMI: ${bmi} kg/m²`);
   if (bloodGroup) lines.push(`Blood Group: ${bloodGroup}`);
   return lines.join("\n");
+  const conditions = safeP.conditions || "";
+  const isPregnant = Boolean(safeP.isPregnant ?? safeP.is_pregnant);
+  const isBreastfeeding = Boolean(safeP.isBreastfeeding ?? safeP.is_breastfeeding);
+  if (conditions) lines.push(`Medical Conditions: ${conditions}`);
+  if (isPregnant) lines.push("Status: PREGNANT — check pregnancy safety carefully");
+  if (isBreastfeeding) lines.push("Status: BREASTFEEDING — check lactation safety carefully");
 }
 
 // Public read-only Doctor Share Link route
@@ -231,6 +250,9 @@ app.get("/doctor/:token", async (req, res) => {
       p.weight_kg ? `<div><strong>Weight:</strong> ${esc(p.weight_kg)} kg</div>` : "",
       bmi ? `<div><strong>BMI:</strong> ${esc(bmi)} kg/m²</div>` : "",
       p.blood_group ? `<div><strong>Blood Group:</strong> ${esc(p.blood_group)}</div>` : "",
+      p.conditions ? `<div><strong>Conditions:</strong> ${esc(p.conditions)}</div>` : "",
+      p.is_pregnant ? `<div style="color:#b91c1c;"><strong>Status:</strong> Pregnant</div>` : "",
+      p.is_breastfeeding ? `<div style="color:#0369a1;"><strong>Status:</strong> Breastfeeding</div>` : "",
       p.emergency_contact ? `<div><strong>Emergency Contact:</strong> ${esc(p.emergency_contact)}</div>` : "",
     ].filter(Boolean);
 
@@ -849,7 +871,248 @@ app.get("/api/check-email", async (req, res) => {
     res.json({ valid: false, reason: `The domain "@${domain}" does not exist. Please check for typos.` });
   }
 });
+// --- 1. Supabase UAE Medicine Catalog Search ---
+app.get("/api/catalog-search", async (req, res) => {
+  const raw = String(req.query.q || "").trim();
+  // Strip PostgREST special filter chars before .or()
+  const clean = raw.replace(/[%_(),.*\\]/g, " ").trim();
+  if (clean.length < 2) return res.json({ results: [] });
 
+  try {
+    const { data, error } = await supabaseAnon
+      .from("medicines_catalog")
+      .select("brand, salt, type, category")
+      .or(`brand.ilike.%${clean}%,salt.ilike.%${clean}%`)
+      .limit(15);
+
+    if (error) {
+      console.error("Catalog search error:", error.message);
+      return res.json({ results: [] });
+    }
+    res.json({ results: data || [] });
+  } catch (err) {
+    console.error("Catalog search exception:", err.message);
+    res.json({ results: [] });
+  }
+});
+
+// --- 2. Permanent Account Delete ---
+app.delete("/api/account", requireSupabaseAuth, apiRateLimiter, async (req, res) => {
+  if (!supabaseAdmin) {
+    return res.status(503).json({ error: "Account deletion is not configured on the server yet." });
+  }
+  if (req.body?.confirm !== "DELETE") {
+    return res.status(400).json({ error: "Please confirm account deletion by typing DELETE." });
+  }
+
+  const uid = req.user.id;
+  try {
+    // Delete child records explicitly first (avoids FK errors even if older tables lacked CASCADE)
+    const userTables = [
+      ["emergency_cards", "user_id"],
+      ["share_links", "user_id"],
+      ["health_events", "user_id"],
+      ["lab_results", "user_id"],
+      ["medications", "user_id"],
+      ["profiles", "id"],
+    ];
+    for (const [table, col] of userTables) {
+      const { error } = await supabaseAdmin.from(table).delete().eq(col, uid);
+      if (error) {
+        console.error(`Delete failed on ${table}:`, error.message);
+        return res.status(500).json({ error: `Could not remove data from ${table}. Please try again.` });
+      }
+    }
+
+    const { error: delErr } = await supabaseAdmin.auth.admin.deleteUser(uid);
+    if (delErr) {
+      console.error("Auth deleteUser error:", delErr.message);
+      return res.status(500).json({ error: `Could not delete account: ${delErr.message}` });
+    }
+
+    res.json({ deleted: true });
+  } catch (err) {
+    console.error("Account delete error:", err);
+    res.status(500).json({ error: "Account deletion failed. Please try again." });
+  }
+});
+
+// --- 3. Emergency QR Card Management (Auth required) ---
+async function buildQrPayload(req, card) {
+  if (!card || !card.is_active) return null;
+  const url = `${getBaseUrl(req)}/emergency/${card.token}`;
+  const qrDataUrl = await QRCode.toDataURL(url, {
+    width: 320,
+    margin: 2,
+    errorCorrectionLevel: "H",
+    color: { dark: "#0f172a", light: "#ffffff" },
+  });
+  return { token: card.token, is_active: card.is_active, updated_at: card.updated_at, url, qrDataUrl };
+}
+
+app.get("/api/emergency-card", requireSupabaseAuth, async (req, res) => {
+  if (!supabaseAdmin) return res.status(503).json({ error: "Emergency card requires SUPABASE_SERVICE_ROLE_KEY." });
+  try {
+    const { data: card, error } = await supabaseAdmin
+      .from("emergency_cards")
+      .select("token, is_active, updated_at")
+      .eq("user_id", req.user.id)
+      .maybeSingle();
+    if (error) return res.status(500).json({ error: error.message });
+    res.json({ card: await buildQrPayload(req, card) });
+  } catch (err) {
+    console.error("Emergency card fetch error:", err);
+    res.status(500).json({ error: "Could not load emergency card." });
+  }
+});
+
+app.post("/api/emergency-card", requireSupabaseAuth, apiRateLimiter, async (req, res) => {
+  if (!supabaseAdmin) return res.status(503).json({ error: "Emergency card requires SUPABASE_SERVICE_ROLE_KEY." });
+  try {
+    const cryptoMod = await import("crypto");
+    const newToken = cryptoMod.randomUUID();
+    const { data: card, error } = await supabaseAdmin
+      .from("emergency_cards")
+      .upsert(
+        {
+          user_id: req.user.id,
+          token: newToken,
+          is_active: true,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "user_id" }
+      )
+      .select("token, is_active, updated_at")
+      .single();
+    if (error) return res.status(500).json({ error: error.message });
+    res.json({ card: await buildQrPayload(req, card) });
+  } catch (err) {
+    console.error("Emergency card create error:", err);
+    res.status(500).json({ error: "Could not generate emergency QR card." });
+  }
+});
+
+app.delete("/api/emergency-card", requireSupabaseAuth, async (req, res) => {
+  if (!supabaseAdmin) return res.status(503).json({ error: "Emergency card requires SUPABASE_SERVICE_ROLE_KEY." });
+  const { error } = await supabaseAdmin
+    .from("emergency_cards")
+    .update({ is_active: false, updated_at: new Date().toISOString() })
+    .eq("user_id", req.user.id);
+  if (error) return res.status(500).json({ error: error.message });
+  res.json({ revoked: true });
+});
+
+// --- 4. Public Read-Only Emergency ER Card Page ---
+app.get("/emergency/:token", async (req, res) => {
+  res.setHeader("X-Robots-Tag", "noindex, nofollow");
+  res.setHeader("Cache-Control", "no-store");
+
+  const { token } = req.params;
+  const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if (!uuidRegex.test(token)) return res.status(400).send("<h2>Invalid emergency card link</h2>");
+  if (!supabaseAdmin) return res.status(503).send("<h2>Emergency card is not configured yet.</h2>");
+
+  try {
+    const { data: card, error } = await supabaseAdmin
+      .from("emergency_cards")
+      .select("user_id, is_active, updated_at")
+      .eq("token", token)
+      .maybeSingle();
+    if (error || !card || !card.is_active) {
+      return res.status(404).send("<h2>This emergency card has been revoked or does not exist.</h2>");
+    }
+
+    const [pRes, mRes] = await Promise.all([
+      supabaseAdmin
+        .from("profiles")
+        .select("patient_name, age_or_dob, sex, blood_group, allergies, conditions, is_pregnant, emergency_contact, doctor_name")
+        .eq("id", card.user_id)
+        .maybeSingle(),
+      supabaseAdmin
+        .from("medications")
+        .select("name, dose, freq, type, status")
+        .eq("user_id", card.user_id)
+        .order("name", { ascending: true }),
+    ]);
+
+    const p = pRes.data || {};
+    const activeMeds = (mRes.data || []).filter((m) => (m.status || "Active") !== "Stopped");
+    const tel = extractTelHref(p.emergency_contact);
+    const esc = escServerHtml;
+
+    const medsHtml = activeMeds.length
+      ? activeMeds
+          .map(
+            (m) => `<li><strong>${esc(m.name)}</strong>${m.dose ? ` — ${esc(m.dose)}` : ""}${m.freq ? ` <span class="muted">(${esc(m.freq)})</span>` : ""}</li>`
+          )
+          .join("")
+      : `<li class="muted">No active medicines listed.</li>`;
+
+    res.send(`<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex,nofollow" />
+  <title>Emergency Medical Card</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #fef2f2; color: #0f172a; padding: 16px; }
+    .card { max-width: 520px; margin: 0 auto; background: #fff; border: 2px solid #dc2626; border-radius: 16px; overflow: hidden; box-shadow: 0 10px 30px rgba(220,38,38,.14); }
+    .top { background: #dc2626; color: #fff; padding: 16px 20px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .top h1 { margin: 0; font-size: 1.15rem; letter-spacing: 0.02em; }
+    .blood { background: #fff; color: #b91c1c; font-weight: 900; font-size: 1.1rem; padding: 6px 12px; border-radius: 999px; white-space: nowrap; }
+    .body { padding: 18px 20px; display: grid; gap: 14px; }
+    .block { border-bottom: 1px solid #e2e8f0; padding-bottom: 12px; }
+    .block:last-child { border-bottom: none; padding-bottom: 0; }
+    .lbl { font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b; margin-bottom: 4px; }
+    .allergy { background: #fef2f2; border: 1.5px solid #dc2626; border-radius: 10px; padding: 10px 12px; color: #991b1b; font-weight: 800; font-size: 1rem; }
+    .preg { display: inline-block; background: #fee2e2; color: #991b1b; padding: 3px 10px; border-radius: 999px; font-weight: 700; font-size: 0.82rem; margin-top: 6px; }
+    ul { margin: 6px 0 0; padding-left: 18px; line-height: 1.6; }
+    .muted { color: #64748b; font-weight: 400; }
+    .call-btn { display: block; text-align: center; background: #15803d; color: #fff; text-decoration: none; padding: 12px; border-radius: 10px; font-weight: 800; margin-top: 8px; }
+    .foot { font-size: 0.72rem; color: #64748b; text-align: center; padding: 10px 16px 14px; background: #f8fafc; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="top">
+      <div>
+        <h1>EMERGENCY MEDICAL CARD</h1>
+        <div style="font-size:0.86rem;opacity:0.95;margin-top:2px;">${esc(p.patient_name || "Patient")}${p.age_or_dob ? ` • ${esc(p.age_or_dob)}` : ""}${p.sex ? ` • ${esc(p.sex)}` : ""}</div>
+      </div>
+      <div class="blood">${esc(p.blood_group || "Blood ?")}</div>
+    </div>
+    <div class="body">
+      <div class="block">
+        <div class="lbl">Known Allergies</div>
+        <div class="allergy">${esc(p.allergies || "None reported")}</div>
+        ${p.is_pregnant ? `<div class="preg">PREGNANT</div>` : ""}
+      </div>
+      <div class="block">
+        <div class="lbl">Medical Conditions</div>
+        <div>${esc(p.conditions || "None listed")}</div>
+      </div>
+      <div class="block">
+        <div class="lbl">Active Medicines &amp; Supplements (${activeMeds.length})</div>
+        <ul>${medsHtml}</ul>
+      </div>
+      <div class="block">
+        <div class="lbl">Emergency Contact</div>
+        <div style="font-weight:700;">${esc(p.emergency_contact || "Not provided")}</div>
+        ${tel ? `<a class="call-btn" href="tel:${esc(tel)}">Call Emergency Contact (${esc(tel)})</a>` : ""}
+      </div>
+      ${p.doctor_name ? `<div class="block"><div class="lbl">Primary Doctor</div><div>${esc(p.doctor_name)}</div></div>` : ""}
+    </div>
+    <div class="foot">Read-only emergency summary • Updated ${esc(new Date(card.updated_at).toLocaleDateString())}</div>
+  </div>
+</body>
+</html>`);
+  } catch (err) {
+    console.error("Emergency card view error:", err);
+    res.status(500).send("<h2>Unable to load emergency card.</h2>");
+  }
+});
 app.listen(port, () => {
   console.log(`Server running on port ${port}`);
 });
